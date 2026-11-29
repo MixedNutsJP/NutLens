@@ -47,8 +47,8 @@ NutLens のアーキテクチャ決定記録（Architecture Decision Record）�
 | [0024](0024-store-history-as-one-json-file-per-analysis.md) | 履歴を 1 解析 1 ファイルの JSON で持ち、結果を受け取った時点で書く | 実装済み（保存・一覧・削除はテストで固定。**画面は未目視**） |
 | [0025](0025-close-to-tray-and-delete-temporary-data-when-closing.md) | 閉じるボタンではトレイへ畳み、畳むときにも一時データを消す | 実装済み（起動は通った。**畳む動きは未目視**） |
 | [0026](0026-map-exceptions-to-messages-in-one-class.md) | 例外から利用者向けの文言への変換を 1 クラスに集める | 実装済み（対応表はテストで固定。**画面は未目視**） |
-| [0027](0027-package-with-velopack-and-separate-install-dir.md) | Velopack でインストーラーと自動更新を作り、インストール先をデータの置き場と分ける | **実測・実機で確認**（インストールとアンインストールを確認。`history` と `models` が残ることをログとタイムスタンプで確認）。**更新は未検証** |
-| [0028](0028-check-for-updates-quietly-and-ask-only-when-found.md) | 更新は起動時に黙って確認し、見つかったときだけ尋ねる | 実装済み（**一度も更新していない**） |
+| [0027](0027-package-with-velopack-and-separate-install-dir.md) | Velopack でインストーラーと自動更新を作り、インストール先をデータの置き場と分ける | **実測・実機で確認**（インストール・**更新（0.1.0 → 1.0.0）**・アンインストールをすべて確認） |
+| [0028](0028-check-for-updates-quietly-and-ask-only-when-found.md) | 更新は起動時に黙って確認し、見つかったときだけ尋ねる | **実測・実機で確認**（0.1.0 → 1.0.0 で通知が出て適用できた）。**「見送る」は未検証** |
 | [0029](0029-first-run-setup-checks-but-never-installs.md) | 初回セットアップは確認と案内に徹し、Claude Code の導入を自動化しない | **実測・実機で確認**（画面を目視。`claude -p` の確認ボタンも動いた） |
 | [0030](0030-download-whisper-models-with-resume-and-checksum.md) | Whisper のモデルは Hugging Face から再開つきで落とし、ハッシュで照合する | **実測・実機で確認**（`large-v3-turbo` 1549 MB を実際に取得）。**中断と再開は未検証** |
 | [0031](0031-release-from-tags-and-leave-a-slot-for-signing.md) | リリースはタグ駆動の GitHub Actions だけで作る | 実装済み（**ワークフローを一度も回していない**）。**決定 4・5 は 0032 が置き換え** |
@@ -59,7 +59,7 @@ NutLens のアーキテクチャ決定記録（Architecture Decision Record）�
 | [0036](0036-let-inno-launch-the-app-after-the-wizard-closes.md) | Velopack を `--silent` で呼び、アプリはウィザードを閉じるときに Inno が起こす | **実測・実機で確認**（起動のタイミングを利用者が確認） |
 | [0037](0037-keep-adrs-public-and-protect-main-instead-of-requiring-them.md) | ADR は公開のまま維持者が書き、整合は `main` の保護で担保する | **実測・実機で確認**（直接 push が `GH013` で弾かれることを確認。必須チェック `build` / `docs` も設定済み） |
 | [0038](0038-send-the-prompt-over-stdin-not-as-an-argument.md) | プロンプトは標準入力から渡し、コマンドラインに載せない | **実測・実機で確認**（危険な記号を含むプロンプトが実行されずに往復）。**npm 版（cmd 経由）は未検証** |
-| [0039](0039-mark-zero-major-and-suffixed-versions-as-prerelease.md) | `0.x` と接尾辞つきの版は prerelease として出し、更新確認も同じ規則で探す | **実測・実機で確認**（ワークフロー上で `1.0.0 → prerelease: false` を確認）。**prerelease を実際に見つけて更新したことはない** |
+| [0039](0039-mark-zero-major-and-suffixed-versions-as-prerelease.md) | `0.x` と接尾辞つきの版は prerelease として出し、更新確認も同じ規則で探す | **実測・実機で確認**（出す側・探す側の両方。`1.0.0 → prerelease: false`、0.1.0 の PC が 1.0.0 を見つけた） |
 | [0040](0040-look-up-streaming-availability-on-demand-per-candidate.md) | 配信先は結果画面のボタンで、候補ごとに調べる（**F-29**） | **実測・実機で確認**（通しで成功。1 件 $0.6926 / 22 ターン）。**画面は未目視** |
 
 ## 未処理の宿題
@@ -88,8 +88,8 @@ NutLens のアーキテクチャ決定記録（Architecture Decision Record）�
 | 0023 | **押したときに `WM_HOTKEY` が届くか（未検証。登録が通ることは確認済み）。** 連打したときの挙動。UIPI（管理者権限の窓が前面）での挙動。既定値が他の PC で空いているか |
 | 0024 | 件数が増えたときの一覧の速さ（毎回全件を読む作り。未測定） |
 | 0025 | **トレイ・×での畳み・確認ダイアログの目視が未了。** アイコンの見栄え（段階 5）。Windows のシャットダウンで `OnExit` が呼ばれるか |
-| 0027 | **更新を一度も当てていない**（版を 2 つ作らないと試せない）。`vpk` が GitHub Actions のランナーで入るか |
-| 0028 | **一度も更新していない。** 「次回の起動時に適用」の挙動。GitHub のレート制限 |
+| 0027 | **更新を跨いで履歴・設定・モデルが残るかが未確認**（`current\` だけが入れ替わるはず） |
+| 0028 | **「見送る」の経路が未検証**（`SkippedVersion`）。「次回の起動時に適用」の挙動。GitHub のレート制限 |
 | 0029 | **(2) の「ごく短いプロンプト」の消費量を測っていない**（動くことは確認済み） |
 | 0030 | SHA-256 の期待値を測っていない（コードは null のとき照合を飛ばす）。**中断と再開（Range）が未検証** |
 | 0031 | **`release.yml` を一度も回していない**（`ci.yml` は初回 push で成功）。`vpk` をランナーに入れる手順。リリースノートの作り方 |
@@ -100,7 +100,7 @@ NutLens のアーキテクチャ決定記録（Architecture Decision Record）�
 | 0033 | **一度も移していない**（大きなモデルを含む移動の時間が未測定）。保存先を変えた状態での更新・アンインストールが未検証。多重起動時の扱い |
 | 0037 | **PR を 1 本も通していない**（直接 push が弾かれることは確認済み。PR の作成〜必須チェック〜自己マージは未検証）。第三者 PR の事例が無い |
 | 0038 | **npm 版（`claude.cmd`）で通ることが未検証**（この PC はネイティブ版のみ）。8191 文字を超えるプロンプトを流していない |
-| 0039 | **prerelease を実際に見つけて更新したことがない**（0.1.0 → 1.0.0 の自動更新が未検証）。判定そのものはワークフロー上で確認済み |
+| 0039 | **安定版の利用者に prerelease を出さないこと**が未検証（`1.0.0` の人が `1.1.0-rc.1` を見ないか）。`1.0.0` を出す条件は結局決めなかった |
 | 0040 | **画面は未目視**（通し確認は CaptureProbe 経由）。**1 作品でしか測っていない**（「ドリーム」$0.6926）。配信が 1 つも無い作品・日本未公開の短編が未検証。日本以外の地域が未実測。`num_turns` と `--max-turns` の数え方の違いを詰めていない |
 | 0026 | **`ExceptionMessageMapper` は単体テストで守れない**（App は `net10.0-windows`、テストは `net10.0`）。**`NutLens.Core` に日本語の警告文が残っている**（決定 2 と食い違う。段階 5 の英語化で効く）。文言の見え方は未目視 |
 

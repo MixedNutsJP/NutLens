@@ -28,11 +28,18 @@ public sealed class StreamingServiceViewModel
         this.KindText = DescribeKind(service.Kind);
         this.IsVerified = service.Confirmation == AvailabilityConfirmation.Verified;
 
-        // 絵文字で出す。チェックボックスに見えると、利用者が入力できると誤解する。
-        this.ConfirmationMark = this.IsVerified ? "✅" : "⚠️";
+        // **記号を使わない**（利用者の判断）。
+        // WPF は絵文字フォントを単色で描くので、✅ が「枠＋チェック」になり
+        // チェックボックスに見える。押せる・外せると誤解されうる。
+        // この機能は「未確認」が普通に多く並ぶので、語で読ませるほうが速い。
         this.ConfirmationText = this.IsVerified
             ? Strings.AvailabilityVerified
             : Strings.AvailabilityReported;
+
+        // 語だけでは何を確かめたのか伝わらないので、補足はマウスを乗せたときに出す。
+        this.ConfirmationHint = this.IsVerified
+            ? Strings.AvailabilityVerifiedHint
+            : Strings.AvailabilityReportedHint;
     }
 
     public string Name { get; }
@@ -45,9 +52,10 @@ public sealed class StreamingServiceViewModel
 
     public bool IsVerified { get; }
 
-    public string ConfirmationMark { get; }
-
     public string ConfirmationText { get; }
+
+    /// <summary>マウスを乗せたときに出す補足。</summary>
+    public string ConfirmationHint { get; }
 
     private static string DescribeKind(StreamingKind kind) => kind switch
     {
@@ -79,12 +87,19 @@ public sealed class CandidateViewModel : ObservableObject
     /// 配信先を調べる処理。<b>呼び出し側（<see cref="ResultViewModel"/>）が渡す。</b>
     /// 候補が解析や設定を直接触らないようにするため。
     /// </param>
-    public CandidateViewModel(MovieCandidate candidate, Func<CandidateViewModel, Task> lookUp)
+    /// <param name="ordinal">1 から始まる順位。<b>カードの中に出す。</b></param>
+    public CandidateViewModel(MovieCandidate candidate, int ordinal, Func<CandidateViewModel, Task> lookUp)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(lookUp);
+        ArgumentOutOfRangeException.ThrowIfLessThan(ordinal, 1);
 
         this.lookUp = lookUp;
+
+        // **どのカードが何番目か**を、カード自身に持たせる。
+        // 見出しに「第一候補」と 1 つ書くだけでは、候補が 2 件以上あるときに
+        // 2 枚目以降が何なのか分からない。
+        this.OrdinalLabel = Strings.ResultCandidateOrdinalFormat(ordinal);
 
         this.Title = candidate.DisplayTitle;
         this.Subtitle = BuildSubtitle(candidate);
@@ -107,6 +122,9 @@ public sealed class CandidateViewModel : ObservableObject
             () => this.lookUp(this),
             () => !this.lookingUp);
     }
+
+    /// <summary>「第 1 候補」など。</summary>
+    public string OrdinalLabel { get; }
 
     /// <summary>配信先を調べるときに使う題名。</summary>
     public string LookupTitle { get; }
@@ -456,7 +474,10 @@ public sealed class ResultViewModel : ObservableObject
         {
             foreach (MovieCandidate candidate in result.Candidates)
             {
-                this.Candidates.Add(new CandidateViewModel(candidate, this.LookUpAvailabilityAsync));
+                this.Candidates.Add(new CandidateViewModel(
+                    candidate,
+                    this.Candidates.Count + 1,
+                    this.LookUpAvailabilityAsync));
             }
 
             AddRange(this.ObservedFeatures, result.ObservedFeatures);

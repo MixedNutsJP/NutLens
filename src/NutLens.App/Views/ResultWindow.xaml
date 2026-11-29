@@ -83,46 +83,79 @@
             利用者が入力できると誤解する（段階 4 の指摘と同じ理由）。
         -->
         <DataTemplate x:Key="StreamingServiceTemplate">
-            <Grid Margin="0,3">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0"
-                           Text="{Binding ConfirmationMark}"
-                           FontFamily="Segoe UI Emoji"
-                           ToolTip="{Binding ConfirmationText}"
-                           Margin="0,0,8,0" />
-
-                <StackPanel Grid.Column="1">
+            <StackPanel Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal">
                     <!-- サービス名はそのまま貼れるように選択できる形にする -->
                     <TextBox Text="{Binding Name, Mode=OneWay}"
                              Style="{StaticResource SelectableText}"
-                             FontWeight="SemiBold" />
+                             FontWeight="SemiBold"
+                             VerticalAlignment="Center" />
 
-                    <TextBlock Margin="0,1,0,0" Opacity="0.75" TextWrapping="Wrap">
-                        <Run Text="{Binding KindText, Mode=OneWay}" />
-                        <Run Text=" / " />
-                        <Run Text="{Binding ConfirmationText, Mode=OneWay}" />
-                    </TextBlock>
-
-                    <TextBlock Margin="0,1,0,0"
-                               TextWrapping="Wrap"
-                               Visibility="{Binding HasUrl, Converter={StaticResource BoolToVisibility}}">
-                        <Hyperlink Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                   CommandParameter="{Binding Url, Mode=OneWay}">
-                            <Run Text="{Binding Url, Mode=OneWay}" />
-                        </Hyperlink>
-                    </TextBlock>
+                    <!--
+                        **記号を使わない**（利用者の判断）。
+                        WPF は絵文字フォントを単色で描くので、✅ が「枠＋チェック」になり
+                        チェックボックスに見える。押せる・外せると誤解されうる。
+                        この機能は「未確認」が普通に多く並ぶので、語で読ませるほうが速い。
+                    -->
+                    <Border Margin="8,0,0,0"
+                            Padding="6,1"
+                            CornerRadius="3"
+                            VerticalAlignment="Center"
+                            ToolTip="{Binding ConfirmationHint}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#22B26B00" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                        <Setter Property="Background" Value="#221B7F3B" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding ConfirmationText}" FontSize="11">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#FFB26B00" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                                            <Setter Property="Foreground" Value="#FF1B7F3B" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
                 </StackPanel>
-            </Grid>
+
+                <TextBlock Text="{Binding KindText}"
+                           Margin="0,1,0,0"
+                           Opacity="0.75"
+                           TextWrapping="Wrap" />
+
+                <TextBlock Margin="0,1,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasUrl, Converter={StaticResource BoolToVisibility}}">
+                    <Hyperlink Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                               CommandParameter="{Binding Url, Mode=OneWay}">
+                        <Run Text="{Binding Url, Mode=OneWay}" />
+                    </Hyperlink>
+                </TextBlock>
+            </StackPanel>
         </DataTemplate>
 
         <!-- 候補 1 件 -->
         <DataTemplate x:Key="CandidateTemplate">
             <Border BorderBrush="#33808080" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
                 <StackPanel>
+                    <!--
+                        何番目の候補か。**カードの中に置く。**
+                        見出しに「第一候補」と 1 つ書くだけでは、候補が 2 件以上あるときに
+                        2 枚目以降が何なのか分からない。
+                    -->
+                    <TextBlock Text="{Binding OrdinalLabel}"
+                               Opacity="0.7"
+                               Margin="0,0,0,4" />
+
                     <!-- 題名はそのまま検索に貼れるよう、選択してコピーできるようにする -->
                     <TextBox Text="{Binding Title, Mode=OneWay}"
                              Style="{StaticResource SelectableText}"
@@ -243,7 +276,7 @@
                            Visibility="{Binding HasNoCandidates, Converter={StaticResource BoolToVisibility}}" />
 
                 <StackPanel Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{x:Static res:Strings.ResultTopCandidate}" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{x:Static res:Strings.ResultCandidatesHeader}" Style="{StaticResource SectionHeader}" />
                     <ItemsControl ItemsSource="{Binding Candidates}" ItemTemplate="{StaticResource CandidateTemplate}" />
                 </StackPanel>
 
