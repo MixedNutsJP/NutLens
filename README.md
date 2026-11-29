@@ -292,7 +292,9 @@ When you change it, you choose whether to bring the existing data along.
 | **Web Detection** | **未確認**（上記の節を参照） / **Not verified** (see above) |
 | インストーラー（インストール先を画面で選べる） | **実機で確認** / **Checked on real hardware** |
 | 初回セットアップ画面 | **実機で確認** / **Checked** |
-| 自動更新 | **実機で確認**（0.1.0 → 1.0.0 で通知が出て適用できた）。**「見送る」を押した経路は未検証** / **Checked** (0.1.0 → 1.0.0); the "skip this version" path is not yet tested |
+| 自動更新 | **実機で確認**（0.1.0 → 1.0.0、1.0.1 → 1.0.2 で通知が出て適用できた。「見送る」も意図どおり動いた） / **Checked** |
+| 設定画面からの手動更新 | **実機で確認**（「今すぐ確認」が動いた）。**見送りの取り消しと、この画面からの適用は未検証** / **Partly checked** |
+| 多重起動を止める | **実機で確認**（2 つ目は起動せず、最初のウィンドウが前に出る） / **Checked** |
 | アンインストール（履歴とモデルが残る） | **実機で確認** / **Checked** |
 | モデルのダウンロード | **実機で確認**（中断と再開は未検証） / **Checked** (resume not tested) |
 | 配信先の調査 | **実機で通し確認**（1 作品。確認済み 3 件・未確認 8 件に分かれた）。**画面は未目視。日本以外の地域は未実測** / **Checked end to end** on one title; **UI not yet seen, non-JP regions not measured** |
