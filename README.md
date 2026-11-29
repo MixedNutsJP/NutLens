@@ -38,14 +38,21 @@ Download **`NutLens-Setup.exe`** from
 [Releases](https://github.com/MixedNutsJP/NutLens/releases) and run it.
 **No administrator rights are needed** (it installs per user).
 
-> **いまの版はすべて「Pre-release」です。**
-> `0.x` の間は prerelease として出します（[ADR-0039](docs/adr/0039-mark-zero-major-and-suffixed-versions-as-prerelease.md)）。
-> **`Latest` の札は付きません。** 一覧の一番上にあるものが最新です。
-> 確かめていないことが何かは、下の「動作確認の範囲」を読んでください。
+> **`1.0.0` 以降は安定版、`0.x` と `-rc` などが付く版は Pre-release として出します**
+> （[ADR-0039](docs/adr/0039-mark-zero-major-and-suffixed-versions-as-prerelease.md)）。
+> `Latest` の札が付いているものが安定版の最新です。
 >
-> **Every release so far is a pre-release.** While the version is `0.x` it ships as a
-> pre-release, so **no `Latest` badge is shown** — the topmost entry is the newest.
-> See "What has been checked" below for what is not verified.
+> **ただし「安定版」は「すべて確かめた」ではありません。**
+> 画面を目視していない機能や、一度も動かしていない経路が残っています。
+> **何が確かめられていないかは、下の「動作確認の範囲」に正直に書いてあります。**
+> 読んだうえでお使いください。
+>
+> **`1.0.0` and later ship as stable releases**; `0.x` and suffixed versions
+> (`-rc`, …) ship as pre-releases. The `Latest` badge marks the newest stable one.
+>
+> **"Stable" does not mean "fully verified."** Some screens have never been looked at
+> and some paths have never been run. **The "What has been checked" table below says
+> plainly what is and is not verified** — please read it.
 
 インストーラーを使いたくない場合は、同じ Releases の**ポータブル版（zip）**も使えます。
 **ポータブル版では自動更新が効きません。**
