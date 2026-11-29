@@ -258,8 +258,11 @@
   <data name="ResultWindowTitle" xml:space="preserve">
     <value>解析結果</value>
   </data>
-  <data name="ResultTopCandidate" xml:space="preserve">
-    <value>第一候補</value>
+  <data name="ResultCandidatesHeader" xml:space="preserve">
+    <value>候補</value>
+  </data>
+  <data name="ResultCandidateOrdinalFormat" xml:space="preserve">
+    <value>第 {0} 候補</value>
   </data>
   <data name="ResultOtherCandidates" xml:space="preserve">
     <value>他の候補</value>
@@ -839,10 +842,10 @@
     <value>{0} 時点で確認</value>
   </data>
   <data name="AvailabilityVerified" xml:space="preserve">
-    <value>配信ページで確認</value>
+    <value>確認済み</value>
   </data>
   <data name="AvailabilityReported" xml:space="preserve">
-    <value>まとめ記事の記載のみ（未確認）</value>
+    <value>未確認</value>
   </data>
   <data name="AvailabilityKindSubscription" xml:space="preserve">
     <value>見放題</value>
@@ -885,5 +888,11 @@
   </data>
   <data name="SettingsAvailabilityMaxTurns" xml:space="preserve">
     <value>ターン数の上限（解析本体とは別。増やすと費用も増えます）</value>
+  </data>
+  <data name="AvailabilityVerifiedHint" xml:space="preserve">
+    <value>配信ページを開いて確認しました</value>
+  </data>
+  <data name="AvailabilityReportedHint" xml:space="preserve">
+    <value>まとめ記事の記載のみ。サービス側では確認できていません</value>
   </data>
 </root>

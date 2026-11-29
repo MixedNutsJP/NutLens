@@ -151,7 +151,11 @@ public static class Strings
 
     public static string ResultWindowTitle => Get(nameof(ResultWindowTitle));
 
-    public static string ResultTopCandidate => Get(nameof(ResultTopCandidate));
+    public static string ResultCandidatesHeader => Get(nameof(ResultCandidatesHeader));
+
+    /// <summary>「第 1 候補」。<b>カードの中に出す</b>（見出しに 1 つ書くだけでは 2 枚目以降が分からない）。</summary>
+    public static string ResultCandidateOrdinalFormat(int ordinal) =>
+        Format(nameof(ResultCandidateOrdinalFormat), ordinal);
 
     public static string ResultOtherCandidates => Get(nameof(ResultOtherCandidates));
 
@@ -555,4 +559,8 @@ public static class Strings
 
     public static string SettingsAvailabilityEffectiveRegionFormat(string region) =>
         Format(nameof(SettingsAvailabilityEffectiveRegionFormat), region);
+
+    public static string AvailabilityVerifiedHint => Get(nameof(AvailabilityVerifiedHint));
+
+    public static string AvailabilityReportedHint => Get(nameof(AvailabilityReportedHint));
 }
