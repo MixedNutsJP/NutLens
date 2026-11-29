@@ -489,6 +489,94 @@ WPF の `TextBlock` は選択できない。枠・背景・余白を消した
 
 ---
 
+## 9.4 配信先の調査（F-29 / ADR-0040）
+
+**本体の解析とは別の呼び出し。** 結果画面のボタンで、**候補ごと**に調べる。
+
+```
+撮影 → 解析（今までどおり）→ 結果画面
+  第一候補  ドリーム (2016)  確信度 0.85  [配信先を調べる]
+  第二候補  …              確信度 0.40  [配信先を調べる]
+```
+
+**本体の解析のプロンプト・スキーマ・`--max-turns`・費用は変わらない。**
+
+### 9.4.1 なぜ別の呼び出しなのか
+
+| 混ぜると壊れるもの | 実測 |
+|---|---|
+| 費用 | 本体の解析 **$0.13〜0.23** に対し、配信先の調査が **$0.6926**。合わせると 1 回の撮影で $0.92。**ただしこれは API 換算で、定額プランの請求額ではない** |
+| ターン数 | 本体の `--max-turns` を食い合い、**特定そのものが打ち切られて失敗する。こちらはプランに関係なく起きる** |
+
+### 9.4.2 起動の引数
+
+`--resume` で**同じセッションを続ける**（ADR-0007）。
+相手は作品を特定した経緯を覚えているので、**題名を渡し直さなくても通じる。**
+
+```
+claude -p
+  --output-format json
+  --json-schema <availability.schema.json の中身>   ← 本体とは別のスキーマ
+  --tools "WebSearch,WebFetch"                      ← Read を外す（ADR-0040 決定 8）
+  --allowedTools "WebSearch,WebFetch"
+  --permission-prompts none
+  --resume <本体の解析と同じ SessionId>
+  --max-turns <Availability.MaxTurns。既定 10>      ← 本体と別に持つ
+```
+
+プロンプトは**標準入力から**渡す（ADR-0038。本体と同じ経路）。
+
+### 9.4.3 結果の型
+
+```csharp
+public sealed record StreamingService(
+    string Name,
+    StreamingKind Kind,            // Subscription / Rental / Purchase / FreeWithAds / Unknown
+    AvailabilityConfirmation Confirmation,  // Verified / Reported
+    string? Url);
+
+public sealed record AvailabilityResult(
+    IReadOnlyList<StreamingService> Services,
+    IReadOnlyList<string> Notes,
+    string Region);
+```
+
+**`Unavailable` を作らない**（ADR-0040 決定 4）。
+調べて見つからなかったことは「配信されていない」ことを意味しない。
+
+| 確認の度合い | 意味 | 画面 |
+|---|---|---|
+| `Verified` | **配信ページを開いて確認した** | ✅ |
+| `Reported` | まとめ記事に載っていただけ | ⚠️ |
+
+### 9.4.4 地域（ADR-0040 決定 6）
+
+```
+設定 Availability.Region が空  → RegionInfo.CurrentRegion.TwoLetterISORegionName
+設定 Availability.Region に値  → その値
+```
+
+`RegionResolver`（`NutLens.Core`）が決める。`net10.0` で使える API なので
+**Core に置ける＝テストで固められる。**
+
+### 9.4.5 「いつ時点か」はアプリが書く（ADR-0040 決定 5）
+
+```
+配信先（2026-11-29 14:32 時点で確認）
+```
+
+**モデルに日付を書かせない。** モデルが持っている日付が、
+アプリが動いている日付と一致する保証がない。
+
+### 9.4.6 残さないもの
+
+**履歴（`history/`）に配信先を入れない**（ADR-0040 決定 9）。
+配信状況は月単位で変わるので、残すと**半年後に古い情報を「調べた結果」として見せる。**
+
+セッションフォルダの `result.md` には入れる（撮影ごとに消えるため）。
+
+---
+
 ## 10. 例外（追加分）
 
 ```
@@ -511,11 +599,14 @@ NutLensException
 | `ClaudeInvocationTests` | 引数の組み立て（初回と再調査で `--session-id` / `--resume` が入れ替わる） |
 
 | `ClaudeInvocationArgumentTests` | 初回と再調査で `--session-id` / `--resume` が入れ替わる／書き込みとシェルを許可しない／スキーマをインラインで渡す／**プロンプトが引数に載らない**／**シェルの記号を含むプロンプトでも漏れない**／**標準入力を UTF-8 で開く**／`.cmd` の判定／**「使用中」のときだけ再調査として実行し直す** |
+| `AvailabilityPromptComposerTests` | 題名・年・地域が置換される／年が無ければその行が出ない |
+| `AvailabilityResultParserTests` | `structured_output` から読める／未知の `kind` は `Unknown` になる／未知の `confirmation` は**取りこぼさず `Reported` に寄せる**／`services` が空でも成功／壊れた JSON で失敗し生の出力が残る |
+| `RegionResolverTests` | 設定が空なら OS の地域／設定にあればそれを使う／前後の空白を落とす／小文字を大文字にする |
 
 `claude` を実際に起動するテストは**書かない**（CI で動かない、利用枠を使う）。
 実機確認は手で行い、結果をこの文書と ADR に残す。
 
-現状：**131 件すべて成功。**
+現状：**316 件すべて成功**（リポジトリ全体）。
 
 ### 11.1 実機での通し確認
 

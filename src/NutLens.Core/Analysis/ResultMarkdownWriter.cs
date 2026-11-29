@@ -12,7 +12,15 @@ namespace NutLens.Core.Analysis;
 /// </summary>
 public sealed class ResultMarkdownWriter
 {
-    public string Write(AnalysisOutcome outcome, string? sourceUrl, DateTimeOffset timestamp)
+    /// <param name="availability">
+    /// 調べた候補の配信先（F-29 / ADR-0040）。<b>調べていない候補は入っていない。</b>
+    /// 渡さなければ配信先の節を書かない。
+    /// </param>
+    public string Write(
+        AnalysisOutcome outcome,
+        string? sourceUrl,
+        DateTimeOffset timestamp,
+        IReadOnlyList<CandidateAvailability>? availability = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -66,6 +74,7 @@ public sealed class ResultMarkdownWriter
             for (int i = 0; i < result.Candidates.Count; i++)
             {
                 AppendCandidate(builder, i + 1, result.Candidates[i]);
+                AppendAvailability(builder, i + 1, availability);
             }
         }
 
@@ -75,6 +84,85 @@ public sealed class ResultMarkdownWriter
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// 配信先（F-29 / ADR-0040）。
+    ///
+    /// <para>
+    /// <b>調べていない候補には何も書かない。</b>空の節を出すと
+    /// 「調べたが無かった」と読めてしまう。
+    /// </para>
+    /// </summary>
+    private static void AppendAvailability(
+        StringBuilder builder,
+        int ordinal,
+        IReadOnlyList<CandidateAvailability>? availability)
+    {
+        if (availability is null)
+        {
+            return;
+        }
+
+        CandidateAvailability? found = null;
+        foreach (CandidateAvailability entry in availability)
+        {
+            if (entry.CandidateOrdinal == ordinal)
+            {
+                found = entry;
+                break;
+            }
+        }
+
+        if (found is null)
+        {
+            return;
+        }
+
+        builder.AppendLine(CultureInfo.InvariantCulture, $"#### 配信先（{found.AsOf} 時点で確認）");
+        builder.AppendLine();
+
+        if (found.Result.Services.Count == 0)
+        {
+            // **「配信なし」と書かない**（ADR-0040 決定 4）。
+            builder.AppendLine("配信しているサービスを確認できませんでした。配信されていないとは限りません。");
+            builder.AppendLine();
+        }
+        else
+        {
+            foreach (StreamingService service in found.Result.Services)
+            {
+                string mark = service.Confirmation == AvailabilityConfirmation.Verified
+                    ? "確認済み"
+                    : "未確認（記載のみ）";
+
+                builder.Append(CultureInfo.InvariantCulture,
+                    $"- **{service.Name}** — {DescribeKind(service.Kind)} / {mark}");
+
+                if (service.SafeUrl is string url)
+                {
+                    builder.Append(CultureInfo.InvariantCulture, $" — {url}");
+                }
+
+                builder.AppendLine();
+            }
+
+            builder.AppendLine();
+        }
+
+        AppendList(builder, "補足", found.Result.Notes, level: 5);
+
+        builder.AppendLine("配信状況と価格は変わります。視聴の前にサービス側で確認してください。");
+        builder.AppendLine();
+    }
+
+    private static string DescribeKind(StreamingKind kind) => kind switch
+    {
+        StreamingKind.Subscription => "見放題",
+        StreamingKind.Rental => "レンタル",
+        StreamingKind.Purchase => "購入",
+        StreamingKind.FreeWithAds => "広告つき無料",
+        _ => "種別不明",
+    };
 
     private static void AppendCandidate(StringBuilder builder, int ordinal, MovieCandidate candidate)
     {

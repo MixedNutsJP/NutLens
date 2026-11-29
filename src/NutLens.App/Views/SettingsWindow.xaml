@@ -100,6 +100,23 @@
                     <CheckBox Content="{x:Static res:Strings.SettingsOcrEnabled}" IsChecked="{Binding OcrEnabled}" Margin="0,14,0,0" />
                     <TextBlock Text="{x:Static res:Strings.SettingsOcrLanguage}" Margin="0,8,0,0" />
                     <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding OcrLanguage}" />
+
+                    <!-- 配信先の調査（F-29 / ADR-0040）。地域を日本固定にしない -->
+                    <Separator Margin="0,16,0,10" Opacity="0.4" />
+                    <TextBlock Text="{x:Static res:Strings.SettingsAvailabilityHeader}" FontWeight="SemiBold" />
+
+                    <TextBlock Text="{x:Static res:Strings.SettingsAvailabilityRegion}"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap" />
+                    <TextBox Width="120" HorizontalAlignment="Left" Text="{Binding AvailabilityRegion}" />
+                    <TextBlock Text="{Binding EffectiveAvailabilityRegion}" Opacity="0.7" Margin="0,2,0,0" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="{x:Static res:Strings.SettingsAvailabilityMaxTurns}"
+                                   Style="{StaticResource FieldLabel}"
+                                   TextWrapping="Wrap" />
+                        <TextBox Width="80" Text="{Binding AvailabilityMaxTurns}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </StackPanel>
             </TabItem>
 

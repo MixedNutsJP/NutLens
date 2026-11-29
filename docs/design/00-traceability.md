@@ -67,6 +67,7 @@
 | F-26 | 結果画面（第一候補・他候補・確信度・根拠・未確認点・参考 URL／クリックで開く） | 03 §9.3 | `ResultViewModel` `ResultWindow` `ResultMarkdownWriter` | 実機（Markdown 出力を確認） | 2 | 🔨（**画面は未目視**） |
 | F-27 | 追加情報を付けて `--resume <session_id>` で再調査 | ADR-0007 / 03 §6.1 | `ClaudeCliAnalysisEngine` `ResultViewModel` | `ClaudeInvocationArgumentTests`＋実機 | 2 | ✅ |
 | F-28 | 履歴一覧（**サムネイルなし**） | 06 §5 / ADR-0024 | `HistoryEntry` `JsonHistoryStore` `HistoryViewModel` | `HistoryStoreTests`（8 件）`HistoryEntryTests`（4 件） | 4 | 🔨（**画面は未目視**） |
+| **F-29** | **配信先の一覧**（結果画面のボタンで候補ごとに調べる） | 03 §9.4 / ADR-0040 | `AvailabilityService` `AvailabilityPromptComposer` `AvailabilityResultParser` `RegionResolver` `CandidateViewModel` | `AvailabilityResultParserTests`（16 件）`AvailabilityPromptComposerTests`（4 件）`RegionResolverTests`（6 件）`AvailabilityServiceTests`（5 件）`AvailabilityMarkdownTests`（5 件）＋実機 | — | 🔨（**実機で通し確認**。1 件 $0.6926 / 22 ターン。**画面は未目視**） |
 
 ## 5.4 Claude Code の起動条件
 

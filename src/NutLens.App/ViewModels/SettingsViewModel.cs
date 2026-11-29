@@ -33,6 +33,8 @@ public sealed class SettingsViewModel : ObservableObject
 
     private string? claudePath;
     private int maxTurns;
+    private string? availabilityRegion;
+    private int availabilityMaxTurns;
     private bool whisperEnabled;
     private string? whisperModelPath;
     private bool ocrEnabled;
@@ -253,6 +255,30 @@ public sealed class SettingsViewModel : ObservableObject
         set => this.SetProperty(ref this.whisperEnabled, value);
     }
 
+    /// <summary>
+    /// 配信先を調べる地域（F-29 / ADR-0040 決定 6）。
+    /// <b>空なら OS の地域。</b>日本固定にしない。
+    /// </summary>
+    public string? AvailabilityRegion
+    {
+        get => this.availabilityRegion;
+        set => this.SetProperty(ref this.availabilityRegion, value);
+    }
+
+    /// <summary>
+    /// 配信先を調べるときのターン数（ADR-0040 決定 7）。
+    /// <b>本体の解析の <see cref="MaxTurns"/> とは別。</b>
+    /// </summary>
+    public int AvailabilityMaxTurns
+    {
+        get => this.availabilityMaxTurns;
+        set => this.SetProperty(ref this.availabilityMaxTurns, value);
+    }
+
+    /// <summary>いま実際に使われる地域。設定が空のときに何になるかを見せる。</summary>
+    public string EffectiveAvailabilityRegion =>
+        NutLens.Core.Analysis.RegionResolver.Resolve(this.availabilityRegion);
+
     public string? WhisperModelPath
     {
         get => this.whisperModelPath;
@@ -312,6 +338,8 @@ public sealed class SettingsViewModel : ObservableObject
 
         this.claudePath = settings.Claude.ExecutablePath;
         this.maxTurns = settings.Claude.MaxTurns;
+        this.availabilityRegion = settings.Availability.Region;
+        this.availabilityMaxTurns = settings.Availability.MaxTurns;
         this.whisperEnabled = settings.Whisper.Enabled;
         this.whisperModelPath = settings.Whisper.ModelPath;
         this.ocrEnabled = settings.Ocr.Enabled;
@@ -380,6 +408,11 @@ public sealed class SettingsViewModel : ObservableObject
             {
                 ExecutablePath = Blank(this.claudePath),
                 MaxTurns = this.maxTurns,
+            },
+            Availability = current.Availability with
+            {
+                Region = Blank(this.availabilityRegion),
+                MaxTurns = this.availabilityMaxTurns,
             },
             Whisper = current.Whisper with
             {

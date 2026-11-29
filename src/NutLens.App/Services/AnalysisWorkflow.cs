@@ -89,11 +89,13 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
 
         ResultViewModel resultModel = new(
             this.analysisService,
+            this.services.GetRequiredService<IAvailabilityService>(),
             this.services.GetRequiredService<ISessionWorkspace>(),
             this.services.GetRequiredService<IClaudeTranscriptLocator>(),
             this.settingsStore,
             this.notifier,
             this.services.GetRequiredService<IClipboard>(),
+            this.services.GetRequiredService<TimeProvider>(),
             layout,
             analyzer,
             outcome,

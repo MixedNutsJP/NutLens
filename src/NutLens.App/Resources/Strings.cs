@@ -509,4 +509,50 @@ public static class Strings
     public static string HistoryCountFormat(int count) => Format(nameof(HistoryCountFormat), count);
 
     public static string HistoryNoCandidate => Get(nameof(HistoryNoCandidate));
+
+    // --- 配信先の調査（F-29 / ADR-0040） ---
+
+    public static string AvailabilitySectionHeader => Get(nameof(AvailabilitySectionHeader));
+
+    public static string AvailabilityLookUp => Get(nameof(AvailabilityLookUp));
+
+    public static string AvailabilityLookingUp => Get(nameof(AvailabilityLookingUp));
+
+    public static string AvailabilityHint => Get(nameof(AvailabilityHint));
+
+    public static string AvailabilityVerified => Get(nameof(AvailabilityVerified));
+
+    public static string AvailabilityReported => Get(nameof(AvailabilityReported));
+
+    public static string AvailabilityKindSubscription => Get(nameof(AvailabilityKindSubscription));
+
+    public static string AvailabilityKindRental => Get(nameof(AvailabilityKindRental));
+
+    public static string AvailabilityKindPurchase => Get(nameof(AvailabilityKindPurchase));
+
+    public static string AvailabilityKindFreeWithAds => Get(nameof(AvailabilityKindFreeWithAds));
+
+    public static string AvailabilityKindUnknown => Get(nameof(AvailabilityKindUnknown));
+
+    public static string AvailabilityNotesHeader => Get(nameof(AvailabilityNotesHeader));
+
+    public static string AvailabilityNotFound => Get(nameof(AvailabilityNotFound));
+
+    public static string AvailabilityFailed => Get(nameof(AvailabilityFailed));
+
+    public static string AvailabilityTemplateMissing => Get(nameof(AvailabilityTemplateMissing));
+
+    public static string AvailabilityCaution => Get(nameof(AvailabilityCaution));
+
+    public static string AvailabilityAsOfFormat(string timestamp) =>
+        Format(nameof(AvailabilityAsOfFormat), timestamp);
+
+    public static string SettingsAvailabilityHeader => Get(nameof(SettingsAvailabilityHeader));
+
+    public static string SettingsAvailabilityRegion => Get(nameof(SettingsAvailabilityRegion));
+
+    public static string SettingsAvailabilityMaxTurns => Get(nameof(SettingsAvailabilityMaxTurns));
+
+    public static string SettingsAvailabilityEffectiveRegionFormat(string region) =>
+        Format(nameof(SettingsAvailabilityEffectiveRegionFormat), region);
 }

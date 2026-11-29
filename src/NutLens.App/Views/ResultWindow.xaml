@@ -76,6 +76,49 @@
             </TextBlock>
         </DataTemplate>
 
+        <!--
+            配信サービス 1 件（F-29 / ADR-0040）。
+
+            確認の度合いは**絵文字**で出す。チェックボックスに見えると
+            利用者が入力できると誤解する（段階 4 の指摘と同じ理由）。
+        -->
+        <DataTemplate x:Key="StreamingServiceTemplate">
+            <Grid Margin="0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding ConfirmationMark}"
+                           FontFamily="Segoe UI Emoji"
+                           ToolTip="{Binding ConfirmationText}"
+                           Margin="0,0,8,0" />
+
+                <StackPanel Grid.Column="1">
+                    <!-- サービス名はそのまま貼れるように選択できる形にする -->
+                    <TextBox Text="{Binding Name, Mode=OneWay}"
+                             Style="{StaticResource SelectableText}"
+                             FontWeight="SemiBold" />
+
+                    <TextBlock Margin="0,1,0,0" Opacity="0.75" TextWrapping="Wrap">
+                        <Run Text="{Binding KindText, Mode=OneWay}" />
+                        <Run Text=" / " />
+                        <Run Text="{Binding ConfirmationText, Mode=OneWay}" />
+                    </TextBlock>
+
+                    <TextBlock Margin="0,1,0,0"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding HasUrl, Converter={StaticResource BoolToVisibility}}">
+                        <Hyperlink Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                   CommandParameter="{Binding Url, Mode=OneWay}">
+                            <Run Text="{Binding Url, Mode=OneWay}" />
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
         <!-- 候補 1 件 -->
         <DataTemplate x:Key="CandidateTemplate">
             <Border BorderBrush="#33808080" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
@@ -106,6 +149,67 @@
                         <TextBlock Text="{x:Static res:Strings.ResultSources}" FontWeight="SemiBold" />
                         <ItemsControl ItemsSource="{Binding Sources}" ItemTemplate="{StaticResource SourceTemplate}" />
                     </StackPanel>
+
+                    <!--
+                        配信先（F-29 / ADR-0040）。
+
+                        **押したときだけ調べる。** 1 回ごとに利用枠を使うので自動では走らせない。
+                        候補ごとにボタンがあるので、第一候補が外れていても第二候補を調べ直せる。
+                    -->
+                    <Separator Margin="0,12,0,8" Opacity="0.4" />
+
+                    <TextBlock Text="{x:Static res:Strings.AvailabilitySectionHeader}" FontWeight="SemiBold" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="{x:Static res:Strings.AvailabilityLookUp}"
+                                Command="{Binding LookUpAvailabilityCommand}"
+                                Padding="10,4" />
+                        <TextBlock Text="{x:Static res:Strings.AvailabilityLookingUp}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsLookingUpAvailability, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding AvailabilityAsOf}"
+                                   Margin="10,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Opacity="0.75"
+                                   Visibility="{Binding HasLookedUpAvailability, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{x:Static res:Strings.AvailabilityHint}"
+                               Margin="0,4,0,0"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding ShowAvailabilityHint, Converter={StaticResource BoolToVisibility}}" />
+
+                    <TextBlock Text="{Binding AvailabilityError}"
+                               Margin="0,6,0,0"
+                               Foreground="#FFB00020"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding HasAvailabilityError, Converter={StaticResource BoolToVisibility}}" />
+
+                    <ItemsControl ItemsSource="{Binding Services}"
+                                  ItemTemplate="{StaticResource StreamingServiceTemplate}"
+                                  Margin="0,6,0,0"
+                                  Visibility="{Binding HasAvailabilityServices, Converter={StaticResource BoolToVisibility}}" />
+
+                    <!-- 見つからなかったことを「配信なし」と言わない（ADR-0040 決定 4） -->
+                    <TextBlock Text="{x:Static res:Strings.AvailabilityNotFound}"
+                               Margin="0,6,0,0"
+                               TextWrapping="Wrap"
+                               Opacity="0.85"
+                               Visibility="{Binding ShowAvailabilityNotFound, Converter={StaticResource BoolToVisibility}}" />
+
+                    <StackPanel Margin="0,8,0,0"
+                                Visibility="{Binding HasAvailabilityNotes, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{x:Static res:Strings.AvailabilityNotesHeader}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding AvailabilityNotes}" ItemTemplate="{StaticResource BulletTemplate}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{x:Static res:Strings.AvailabilityCaution}"
+                               Margin="0,8,0,0"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding HasLookedUpAvailability, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Border>
         </DataTemplate>

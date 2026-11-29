@@ -16,12 +16,75 @@ using NutLens.Core.WebDetection;
 
 namespace NutLens.App.ViewModels;
 
-/// <summary>画面に出す候補 1 件。</summary>
-public sealed class CandidateViewModel
+/// <summary>画面に出す配信サービス 1 件（F-29）。</summary>
+public sealed class StreamingServiceViewModel
 {
-    public CandidateViewModel(MovieCandidate candidate)
+    public StreamingServiceViewModel(StreamingService service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+
+        this.Name = service.Name;
+        this.Url = service.SafeUrl;
+        this.KindText = DescribeKind(service.Kind);
+        this.IsVerified = service.Confirmation == AvailabilityConfirmation.Verified;
+
+        // 絵文字で出す。チェックボックスに見えると、利用者が入力できると誤解する。
+        this.ConfirmationMark = this.IsVerified ? "✅" : "⚠️";
+        this.ConfirmationText = this.IsVerified
+            ? Strings.AvailabilityVerified
+            : Strings.AvailabilityReported;
+    }
+
+    public string Name { get; }
+
+    public string? Url { get; }
+
+    public bool HasUrl => this.Url is not null;
+
+    public string KindText { get; }
+
+    public bool IsVerified { get; }
+
+    public string ConfirmationMark { get; }
+
+    public string ConfirmationText { get; }
+
+    private static string DescribeKind(StreamingKind kind) => kind switch
+    {
+        StreamingKind.Subscription => Strings.AvailabilityKindSubscription,
+        StreamingKind.Rental => Strings.AvailabilityKindRental,
+        StreamingKind.Purchase => Strings.AvailabilityKindPurchase,
+        StreamingKind.FreeWithAds => Strings.AvailabilityKindFreeWithAds,
+        _ => Strings.AvailabilityKindUnknown,
+    };
+}
+
+/// <summary>
+/// 画面に出す候補 1 件。
+///
+/// <para>
+/// <b><see cref="ObservableObject"/> である必要がある</b>（ADR-0040）。
+/// 配信先を調べている間・調べ終わった後の状態を画面へ知らせるため。
+/// </para>
+/// </summary>
+public sealed class CandidateViewModel : ObservableObject
+{
+    private readonly Func<CandidateViewModel, Task> lookUp;
+    private bool lookingUp;
+    private string? availabilityError;
+    private string? availabilityAsOf;
+    private bool hasLookedUp;
+
+    /// <param name="lookUp">
+    /// 配信先を調べる処理。<b>呼び出し側（<see cref="ResultViewModel"/>）が渡す。</b>
+    /// 候補が解析や設定を直接触らないようにするため。
+    /// </param>
+    public CandidateViewModel(MovieCandidate candidate, Func<CandidateViewModel, Task> lookUp)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentNullException.ThrowIfNull(lookUp);
+
+        this.lookUp = lookUp;
 
         this.Title = candidate.DisplayTitle;
         this.Subtitle = BuildSubtitle(candidate);
@@ -30,6 +93,127 @@ public sealed class CandidateViewModel
         this.Evidence = candidate.Evidence;
         this.Mismatches = candidate.Mismatches;
         this.Sources = candidate.Sources;
+
+        // 調べるのに渡す値。表示用の DisplayTitle ではなく、検索に向くものを選ぶ。
+        this.LookupTitle = !string.IsNullOrWhiteSpace(candidate.TitleJa)
+            ? candidate.TitleJa
+            : candidate.TitleOriginal ?? candidate.DisplayTitle;
+        this.Year = candidate.Year;
+
+        this.Services = [];
+        this.AvailabilityNotes = [];
+
+        this.LookUpAvailabilityCommand = new AsyncRelayCommand(
+            () => this.lookUp(this),
+            () => !this.lookingUp);
+    }
+
+    /// <summary>配信先を調べるときに使う題名。</summary>
+    public string LookupTitle { get; }
+
+    public int? Year { get; }
+
+    public AsyncRelayCommand LookUpAvailabilityCommand { get; }
+
+    public ObservableCollection<StreamingServiceViewModel> Services { get; }
+
+    public ObservableCollection<string> AvailabilityNotes { get; }
+
+    public bool IsLookingUpAvailability
+    {
+        get => this.lookingUp;
+        private set
+        {
+            if (this.SetProperty(ref this.lookingUp, value))
+            {
+                this.LookUpAvailabilityCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string? AvailabilityError
+    {
+        get => this.availabilityError;
+        private set => this.SetProperty(ref this.availabilityError, value);
+    }
+
+    public bool HasAvailabilityError => this.AvailabilityError is not null;
+
+    /// <summary>
+    /// 「いつ時点の情報か」。<b>アプリの時計で作る</b>（ADR-0040 決定 5）。
+    /// モデルに書かせると、アプリが動いている日付とずれる。
+    /// </summary>
+    public string? AvailabilityAsOf
+    {
+        get => this.availabilityAsOf;
+        private set => this.SetProperty(ref this.availabilityAsOf, value);
+    }
+
+    /// <summary>一度調べたか。結果が空のときに「見つからなかった」と出すために要る。</summary>
+    public bool HasLookedUpAvailability
+    {
+        get => this.hasLookedUp;
+        private set => this.SetProperty(ref this.hasLookedUp, value);
+    }
+
+    public bool HasAvailabilityServices => this.Services.Count > 0;
+
+    public bool HasAvailabilityNotes => this.AvailabilityNotes.Count > 0;
+
+    /// <summary>まだ調べていないときだけ、何が起きるかの説明を出す。</summary>
+    public bool ShowAvailabilityHint => !this.HasLookedUpAvailability;
+
+    /// <summary>
+    /// 調べたのに 1 件も無かったとき。
+    /// <b>「配信なし」ではなく「確認できなかった」と出す</b>（ADR-0040 決定 4）。
+    /// 条件を XAML で組み立てず、ここに置く。
+    /// </summary>
+    public bool ShowAvailabilityNotFound =>
+        this.HasLookedUpAvailability && !this.HasAvailabilityServices;
+
+    internal void BeginLookUp()
+    {
+        this.IsLookingUpAvailability = true;
+        this.AvailabilityError = null;
+    }
+
+    internal void EndLookUp() => this.IsLookingUpAvailability = false;
+
+    internal void ShowAvailabilityError(string message)
+    {
+        this.AvailabilityError = message;
+        this.RaisePropertyChanged(nameof(this.HasAvailabilityError));
+    }
+
+    /// <summary>調べた結果そのもの。Markdown に書き出すときに使う。</summary>
+    internal AvailabilityResult? AvailabilityResultOrNull { get; private set; }
+
+    /// <param name="asOf">アプリが記録した「確認した時点」。</param>
+    internal void ApplyAvailability(AvailabilityResult result, string asOf)
+    {
+        this.AvailabilityResultOrNull = result;
+
+        this.Services.Clear();
+        foreach (StreamingService service in result.Services)
+        {
+            this.Services.Add(new StreamingServiceViewModel(service));
+        }
+
+        this.AvailabilityNotes.Clear();
+        foreach (string note in result.Notes)
+        {
+            this.AvailabilityNotes.Add(note);
+        }
+
+        this.AvailabilityAsOf = asOf;
+        this.HasLookedUpAvailability = true;
+        this.AvailabilityError = null;
+
+        this.RaisePropertyChanged(nameof(this.HasAvailabilityServices));
+        this.RaisePropertyChanged(nameof(this.HasAvailabilityNotes));
+        this.RaisePropertyChanged(nameof(this.HasAvailabilityError));
+        this.RaisePropertyChanged(nameof(this.ShowAvailabilityHint));
+        this.RaisePropertyChanged(nameof(this.ShowAvailabilityNotFound));
     }
 
     public string Title { get; }
@@ -80,6 +264,8 @@ public sealed class CandidateViewModel
 public sealed class ResultViewModel : ObservableObject
 {
     private readonly IAnalysisService analysisService;
+    private readonly IAvailabilityService availabilityService;
+    private readonly TimeProvider timeProvider;
     private readonly ISessionWorkspace workspace;
     private readonly IClaudeTranscriptLocator transcriptLocator;
     private readonly ISettingsStore settingsStore;
@@ -97,17 +283,21 @@ public sealed class ResultViewModel : ObservableObject
 
     public ResultViewModel(
         IAnalysisService analysisService,
+        IAvailabilityService availabilityService,
         ISessionWorkspace workspace,
         IClaudeTranscriptLocator transcriptLocator,
         ISettingsStore settingsStore,
         IUserNotifier notifier,
         IClipboard clipboard,
+        TimeProvider timeProvider,
         SessionLayout layout,
         AnalyzerFiles analyzer,
         AnalysisOutcome outcome,
         string? sourceUrl)
     {
         ArgumentNullException.ThrowIfNull(analysisService);
+        ArgumentNullException.ThrowIfNull(availabilityService);
+        ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(transcriptLocator);
         ArgumentNullException.ThrowIfNull(settingsStore);
@@ -118,6 +308,8 @@ public sealed class ResultViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(outcome);
 
         this.analysisService = analysisService;
+        this.availabilityService = availabilityService;
+        this.timeProvider = timeProvider;
         this.workspace = workspace;
         this.transcriptLocator = transcriptLocator;
         this.settingsStore = settingsStore;
@@ -264,7 +456,7 @@ public sealed class ResultViewModel : ObservableObject
         {
             foreach (MovieCandidate candidate in result.Candidates)
             {
-                this.Candidates.Add(new CandidateViewModel(candidate));
+                this.Candidates.Add(new CandidateViewModel(candidate, this.LookUpAvailabilityAsync));
             }
 
             AddRange(this.ObservedFeatures, result.ObservedFeatures);
@@ -338,6 +530,103 @@ public sealed class ResultViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 配信先を調べる（F-29 / ADR-0040）。
+    ///
+    /// <para>
+    /// <b>本体の解析とは別の呼び出し。</b>押したときだけ走る。
+    /// 1 回あたり $0.4 前後かかるので（実測）、自動では走らせない。
+    /// </para>
+    /// </summary>
+    private async Task LookUpAvailabilityAsync(CandidateViewModel candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+
+        // --resume は会話の続きとして走る。作業フォルダが消えていると成立しない。
+        if (!this.workspace.Exists(this.layout.Id))
+        {
+            candidate.ShowAvailabilityError(Strings.ReinvestigateUnavailable);
+            return;
+        }
+
+        // 利用者が編集用の analyzer/ を持っていると、更新で足された 2 ファイルが無い（ADR-0040）。
+        // **本体の解析は通るので、ここだけを使えなくする。**
+        if (!this.analyzer.SupportsAvailability)
+        {
+            candidate.ShowAvailabilityError(Strings.AvailabilityTemplateMissing);
+            return;
+        }
+
+        candidate.BeginLookUp();
+
+        try
+        {
+            NutLensSettings settings = this.settingsStore.Load();
+            string schemaJson = File.ReadAllText(this.analyzer.AvailabilitySchemaPath!);
+            string template = File.ReadAllText(this.analyzer.AvailabilityPromptPath!);
+
+            AvailabilityRequest request = new(
+                this.layout.Id,
+                this.layout.Root,
+                candidate.LookupTitle,
+                candidate.Year,
+                RegionResolver.Resolve(settings.Availability.Region),
+                schemaJson,
+                template,
+                settings.Availability.MaxTurns,
+                this.layout.ClaudeLogFile,
+                settings.Claude.ExecutablePath);
+
+            AvailabilityOutcome outcome = await this.availabilityService
+                .LookUpAsync(request, CancellationToken.None)
+                .ConfigureAwait(true);
+
+            if (!outcome.Succeeded)
+            {
+                candidate.ShowAvailabilityError(outcome.ErrorMessage ?? Strings.AvailabilityFailed);
+                return;
+            }
+
+            // 「いつ時点か」はアプリの時計で作る（ADR-0040 決定 5）。
+            candidate.ApplyAvailability(
+                outcome.Result!,
+                this.timeProvider.GetLocalNow().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture));
+        }
+        catch (NutLensException exception)
+        {
+            candidate.ShowAvailabilityError(exception.Message);
+        }
+        catch (IOException exception)
+        {
+            candidate.ShowAvailabilityError(exception.Message);
+        }
+        finally
+        {
+            candidate.EndLookUp();
+        }
+    }
+
+    /// <summary>
+    /// 調べ終わっている候補だけを集める（F-29）。
+    /// <b>調べていない候補は入れない。</b>空の節が出ると「調べたが無かった」と読める。
+    /// </summary>
+    private IReadOnlyList<CandidateAvailability> CollectAvailability()
+    {
+        List<CandidateAvailability> collected = [];
+
+        for (int i = 0; i < this.Candidates.Count; i++)
+        {
+            CandidateViewModel candidate = this.Candidates[i];
+            if (candidate.AvailabilityResultOrNull is AvailabilityResult result
+                && candidate.AvailabilityAsOf is string asOf)
+            {
+                collected.Add(new CandidateAvailability(i + 1, result, asOf));
+            }
+        }
+
+        return collected;
+    }
+
     internal static string BuildResumePrompt(string additionalInformation) =>
         $"""
         先ほどの候補は外れていました。次の追加情報を踏まえて、もう一度特定してください。
@@ -367,7 +656,11 @@ public sealed class ResultViewModel : ObservableObject
 
             File.WriteAllText(
                 path,
-                this.markdownWriter.Write(this.outcome, this.sourceUrl, DateTimeOffset.Now));
+                this.markdownWriter.Write(
+                    this.outcome,
+                    this.sourceUrl,
+                    this.timeProvider.GetLocalNow(),
+                    this.CollectAvailability()));
 
             this.StatusMessage = Strings.ResultSavedFormat(path);
         }
