@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using NutLens.Capture.Runtime;
 using NutLens.Core.Sessions;
 using Velopack;
 using Velopack.Locators;
@@ -24,9 +25,28 @@ public static class Program
             .OnBeforeUninstallFastCallback(OnBeforeUninstall)
             .Run();
 
-        App app = new();
-        app.InitializeComponent();
-        app.Run();
+        // **Velopack の後、App より前**（ADR-0042 決定 5）。
+        //
+        // 先に取ると、インストール・更新・アンインストールのフックのプロセスが
+        // 本体を締め出す（フックは VelopackApp.Run() の中で走って、そのまま終わる）。
+        //
+        // 後にすると、2 つ目が設定を読み書きし始めてから気づくことになる。
+        NamedMutexSingleInstanceGuard guard = new(DataRoot.Resolve(BootstrapDirectory()));
+
+        if (!guard.TryAcquire())
+        {
+            // 既に動いている。合図は TryAcquire が送った（先に動いているほうが前に出る）。
+            // **ここは失敗ではない。** 終了コードは 0。
+            guard.Dispose();
+            return;
+        }
+
+        using (guard)
+        {
+            App app = new() { SingleInstance = guard };
+            app.InitializeComponent();
+            app.Run();
+        }
     }
 
     /// <summary>

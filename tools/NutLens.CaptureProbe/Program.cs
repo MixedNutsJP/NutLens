@@ -158,6 +158,12 @@ internal static class Program
                 .GetResult();
         }
 
+        // ADR-0042：多重起動の見張り。本物のデータ置き場は使わない。
+        if (Array.IndexOf(args, "--single-instance-selftest") >= 0)
+        {
+            return SingleInstanceSelfTest.Run();
+        }
+
         // F-29 / ADR-0040 の通し確認：配信先を調べる。
         //   --availability "<セッションフォルダ>" "<題名>" [年]
         int availabilityIndex = Array.IndexOf(args, "--availability");

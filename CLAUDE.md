@@ -198,6 +198,7 @@ dotnet run --project tools/NutLens.CaptureProbe -- --transcribe "<wav>"   # 文�
 dotnet run --project tools/NutLens.CaptureProbe -- 3 --audio-idle         # 録音（音は出ない）
 dotnet run --project tools/NutLens.CaptureProbe -- --secret-selftest      # 資格情報の往復
 dotnet run --project tools/NutLens.CaptureProbe -- --hotkey-selftest      # ホットキーの登録
+dotnet run --project tools/NutLens.CaptureProbe -- --single-instance-selftest  # 多重起動の見張り
 ```
 
 ### 鍵まわり（段階 3'）を触ったら必ず走らせる
@@ -213,6 +214,18 @@ Google に拒否されて初めて分かる**（ADR-0020 実装で分かった�
 
 録音と同じく、単体テストでは守れない。
 `CredWriteW` は Windows 専用 API で、テストは `net10.0`。
+
+### 多重起動の見張りを触ったら必ず走らせる
+
+```powershell
+dotnet run --project tools/NutLens.CaptureProbe -- --single-instance-selftest
+```
+
+本物のデータ置き場は使わない（一時フォルダの名前で試す）。
+**2 つ目を別スレッドから取る**のが要。
+名前つきミューテックスは**所有スレッドからは再取得できる**ので、
+同じスレッドで試すと 2 つ目も取れてしまい、診断にならない
+（ADR-0042 実装で分かったこと 1。**実際にこれで引っかかった**）。
 
 ### ホットキーまわりを触ったら必ず走らせる
 

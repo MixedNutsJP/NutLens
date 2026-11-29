@@ -85,6 +85,7 @@
 | 一時データを「結果画面を閉じた／次の撮影／アプリ終了」で自動的に完全に消す | 02 §6.2 / 06 §4.3 | `FileSystemSessionWorkspace` `CaptureSessionService` `App.OnExit` `MainWindow.OnClosing` | 1（結果画面は 2、畳むときは 4） | ✅（**段階 4 で「ウィンドウを畳んだとき」を足した**。ADR-0025 決定 2） |
 | 結果とメモは履歴として残し、個別・一括で消せる | 06 §5 / ADR-0024 | `JsonHistoryStore` `HistoryViewModel`（設定画面の履歴タブ） | 4 | ✅（保存・一覧・削除はテストで固定。**画面は未目視**） |
 | 異常終了の残骸を次回起動時に消す | 02 §6.2 | `FileSystemSessionWorkspace.DeleteAll`（`App.OnStartup` から呼ぶ） | 1 | ✅ |
+| **同じ置き場を 2 つのアプリが使わない** | 06 §4.1 / **ADR-0042** | `ISingleInstanceGuard` `NamedMutexSingleInstanceGuard` `SingleInstanceNames` | 追加 | ✅（名前の規則はテストで固定、`--single-instance-selftest` が通った。**本物の 2 プロセスでは未確認**）<br>多重起動すると 2 つが同じ `settings.json` を書き、**後に保存したほうが勝つ**。`work` の削除も食い違う |
 | **メモリで済むものはディスクに書かない** | ADR-0005 | `CaptureSessionService` | 1 | ✅（実機で、捨てたフレームが一度もディスクに触れないことを確認） |
 | 「一時データを残す」デバッグ設定（既定オフ） | 02 §7 | `NutLensSettings.KeepTemporaryData` | 1 | ✅（既定が false であることをテストで固定） |
 | Claude Code 自身の会話履歴は消さず、README に書く | 01 §7.2 / ADR-0007 / **ADR-0013** | `ClaudeTranscriptLocator` `ResultWindow` の「この解析のデータについて」 | 2（README は 5） | 🔨（**読ませた画像が base64 で残ることを実測済み**。結果画面に場所を出す実装は入ったが画面は未目視） |

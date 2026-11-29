@@ -40,6 +40,12 @@ namespace NutLens.App;
 /// </summary>
 public partial class App : Application
 {
+    /// <summary>
+    /// 多重起動の見張り（ADR-0042）。<c>Program.Main</c> が渡す。
+    /// <b>ここで作らない。</b>取るのは Velopack より後・App より前でなければならない。
+    /// </summary>
+    public ISingleInstanceGuard? SingleInstance { get; init; }
+
     private ServiceProvider? services;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -76,6 +82,51 @@ public partial class App : Application
         this.StartHotkey();
         this.StartTray(window);
         this.StartUpdateCheck(window);
+        this.ListenForSecondInstance(window);
+    }
+
+    /// <summary>
+    /// 2 つ目の起動が来たら、このウィンドウを前に出す（ADR-0042 決定 2）。
+    ///
+    /// <para>
+    /// 利用者はショートカットを押している。<b>何も起きないと「壊れている」と読まれる。</b>
+    /// トレイへ畳む作り（ADR-0025）だと、閉じたつもりでもう一度押すのは自然な操作。
+    /// </para>
+    /// </summary>
+    private void ListenForSecondInstance(MainWindow window)
+    {
+        if (this.SingleInstance is not ISingleInstanceGuard guard)
+        {
+            return;
+        }
+
+        // 合図はスレッドプールから来る。UI は必ずディスパッチャへ戻す。
+        guard.SecondInstanceStarted += (_, _) =>
+            this.Dispatcher.BeginInvoke(() => BringToFront(window));
+    }
+
+    /// <summary>
+    /// <b>撮影中は前に出さない</b>（ADR-0042 決定 3 / ADR-0028 決定 3 と同じ理由）。
+    /// 前面に出ると<b>その瞬間がフレームに写り込む。</b>
+    /// </summary>
+    private static void BringToFront(MainWindow window)
+    {
+        if (window.DataContext is CaptureViewModel capture && capture.IsCapturing)
+        {
+            return;
+        }
+
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
     }
 
     /// <summary>

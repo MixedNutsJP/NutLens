@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using NutLens.Core.Sessions;
 using Xunit;
 
@@ -209,5 +210,75 @@ public sealed class DataRootTests : IDisposable
         // **current\ の外に置く**ことが要（ADR-0033 決定 2）。
         // 名前を変えると、既に指定した利用者の保存先が見つからなくなる。
         Assert.Equal("data-dir.txt", DataRoot.PointerFileName);
+    }
+}
+
+/// <summary>多重起動の見張りの名前（ADR-0042 決定 1）。</summary>
+public sealed class SingleInstanceNamesTests
+{
+    [Fact]
+    public void 置き場が同じなら同じ名前になる()
+    {
+        Assert.Equal(
+            SingleInstanceNames.Mutex(@"D:\NutLensData"),
+            SingleInstanceNames.Mutex(@"D:\NutLensData"));
+    }
+
+    [Theory]
+
+    // **Windows のパスは大文字小文字を区別しない。**
+    // 揃えないと「同じフォルダなのに別名」になり、多重起動が通ってしまう。
+    [InlineData(@"D:\NutLensData", @"d:\nutlensdata")]
+    [InlineData(@"D:\NutLensData", @"D:\NutLensData\")]
+    [InlineData(@"D:\NutLensData", "  D:\\NutLensData  ")]
+    public void 同じ場所を指すなら同じ名前になる(string a, string b)
+    {
+        Assert.Equal(SingleInstanceNames.Mutex(a), SingleInstanceNames.Mutex(b));
+    }
+
+    [Fact]
+    public void 置き場が違えば別の名前になる()
+    {
+        // 保存先を変えれば 2 つ動かせる（ADR-0042 決定 1）。
+        Assert.NotEqual(
+            SingleInstanceNames.Mutex(@"D:\A"),
+            SingleInstanceNames.Mutex(@"D:\B"));
+    }
+
+    [Fact]
+    public void ミューテックスとイベントは別の名前になる()
+    {
+        // 同じ名前にすると、取り合って両方壊れる。
+        Assert.NotEqual(
+            SingleInstanceNames.Mutex(@"D:\A"),
+            SingleInstanceNames.ActivationEvent(@"D:\A"));
+    }
+
+    [Fact]
+    public void 利用者のセッションに閉じる()
+    {
+        // Global にすると別の利用者まで巻き込む（却下案）。
+        Assert.StartsWith(@"Local\", SingleInstanceNames.Mutex(@"D:\A"), StringComparison.Ordinal);
+        Assert.StartsWith(@"Local\", SingleInstanceNames.ActivationEvent(@"D:\A"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 名前にパス区切りを余計に含めない()
+    {
+        // 名前つきオブジェクトの名前に区切りは使えない（接頭辞の 1 つを除く）。
+        string name = SingleInstanceNames.Mutex(@"D:\Some\Deep\Path");
+
+        Assert.Equal(1, name.Count(c => c == '\\'));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void 置き場が空なら受け付けない(string? dataRoot)
+    {
+        // null は ArgumentNullException（ArgumentException の派生）。
+        // Assert.Throws は完全一致を求めるので ThrowsAny を使う。
+        Assert.ThrowsAny<ArgumentException>(() => SingleInstanceNames.Mutex(dataRoot!));
     }
 }
