@@ -563,4 +563,21 @@ public static class Strings
     public static string AvailabilityVerifiedHint => Get(nameof(AvailabilityVerifiedHint));
 
     public static string AvailabilityReportedHint => Get(nameof(AvailabilityReportedHint));
+
+    // --- 更新（D-02 / ADR-0028 / ADR-0041） ---
+
+    public static string UpdateSectionHeader => Get(nameof(UpdateSectionHeader));
+
+    public static string UpdateCheckNow => Get(nameof(UpdateCheckNow));
+
+    public static string UpdateChecking => Get(nameof(UpdateChecking));
+
+    public static string UpdateNotInstalled => Get(nameof(UpdateNotInstalled));
+
+    public static string UpdateApplyNow => Get(nameof(UpdateApplyNow));
+
+    public static string UpdateManualHint => Get(nameof(UpdateManualHint));
+
+    public static string UpdateApplyConfirmFormat(string version) =>
+        Format(nameof(UpdateApplyConfirmFormat), version);
 }

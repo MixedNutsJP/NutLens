@@ -35,14 +35,31 @@ public sealed class VelopackUpdateService : IUpdateService
         this.timeProvider = timeProvider;
     }
 
-    public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
+    public Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
+    {
+        if (!this.LoadSettings().Update.CheckOnStartup)
+        {
+            return Task.FromResult(UpdateCheckResult.Of(UpdateCheckStatus.Disabled));
+        }
+
+        return this.RunCheckAsync(cancellationToken);
+    }
+
+    public Task<UpdateCheckResult> CheckNowAsync(CancellationToken cancellationToken)
+    {
+        // **「起動時に確認する」は見ない**（ADR-0041 決定 3）。
+        // あの設定は起動時の話で、押された操作を断る理由にならない。
+        //
+        // **見送りも先に消す。** 消さないと、見送った版しか無いときに
+        // 「最新です」と返り、押しても何も起きないように見える。
+        this.ClearSkipped();
+
+        return this.RunCheckAsync(cancellationToken);
+    }
+
+    private async Task<UpdateCheckResult> RunCheckAsync(CancellationToken cancellationToken)
     {
         NutLensSettings settings = this.LoadSettings();
-
-        if (!settings.Update.CheckOnStartup)
-        {
-            return UpdateCheckResult.Of(UpdateCheckStatus.Disabled);
-        }
 
         UpdateManager updates;
         try
@@ -139,10 +156,20 @@ public sealed class VelopackUpdateService : IUpdateService
         }
     }
 
-    /// <summary>利用者が見送った版を覚える（決定 4）。</summary>
+    /// <summary>利用者が見送った版を覚える（ADR-0028 決定 4）。</summary>
     public void RememberSkipped(string version)
     {
         this.Mutate(update => update with { SkippedVersion = version });
+    }
+
+    /// <summary>
+    /// 見送りの記録を消す（ADR-0041 決定 3）。
+    /// <b>外へは出さない。</b><see cref="CheckNowAsync"/> が必ず呼ぶので、
+    /// 呼び出し側が忘れる余地を作らない。
+    /// </summary>
+    private void ClearSkipped()
+    {
+        this.Mutate(update => update with { SkippedVersion = null });
     }
 
     private UpdateManager GetManager()

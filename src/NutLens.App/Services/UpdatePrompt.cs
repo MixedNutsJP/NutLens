@@ -75,10 +75,12 @@ public sealed class UpdatePrompt
 
         if (choice == UpdateChoice.Skip)
         {
-            // この版はもう聞かない（決定 4）。
-            if (this.updates is VelopackUpdateService velopack && result.AvailableVersion is string version)
+            // この版はもう聞かない（ADR-0028 決定 4）。
+            // **キャストしない**（ADR-0041 決定 5）。実装型へ降りる形だと、
+            // キャストが外れたときに黙って見送りが記録されない。
+            if (result.AvailableVersion is string version)
             {
-                velopack.RememberSkipped(version);
+                this.updates.RememberSkipped(version);
             }
 
             return;

@@ -349,6 +349,7 @@ public partial class App : Application
             provider.GetRequiredService<IHotkeyService>(),
             provider.GetRequiredService<IUserNotifier>(),
             provider.GetRequiredService<IConfirmation>(),
+            provider.GetRequiredService<IUpdateService>(),
             provider.GetRequiredService<WebDetectionViewModel>(),
             provider.GetRequiredService<HistoryViewModel>())
         {
