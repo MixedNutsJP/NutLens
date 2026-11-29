@@ -188,6 +188,47 @@
                                 HorizontalAlignment="Left"
                                 Margin="0,8,0,0" />
 
+                        <!--
+                            更新（D-02 / ADR-0041）。
+
+                            **README がここを指している。**
+                            「確認を止めたい場合は、設定画面の『高度な設定（上級者向け）』で切れます」
+                            と書いてあるのに、この節が無かった。
+                        -->
+                        <TextBlock Text="{x:Static res:Strings.UpdateSectionHeader}" FontWeight="SemiBold" Margin="0,20,0,0" />
+                        <CheckBox Content="{x:Static res:Strings.UpdateCheckOnStartup}"
+                                  IsChecked="{Binding UpdateCheckOnStartup}"
+                                  Margin="0,4,0,0" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{x:Static res:Strings.UpdateCheckNow}"
+                                    Command="{Binding CheckForUpdatesCommand}" />
+                            <TextBlock Text="{Binding UpdateStatus}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Opacity="0.8"
+                                       Visibility="{Binding HasUpdateStatus, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <TextBlock Text="{x:Static res:Strings.UpdateManualHint}"
+                                   TextWrapping="Wrap"
+                                   Opacity="0.7"
+                                   Margin="0,6,0,0" />
+
+                        <!-- 見つかったときだけ出す。押せないボタンを置かない。 -->
+                        <StackPanel Margin="0,8,0,0"
+                                    Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVisibility}}">
+                            <Button Content="{x:Static res:Strings.UpdateApplyNow}"
+                                    Command="{Binding ApplyUpdateCommand}"
+                                    HorizontalAlignment="Left" />
+                            <ProgressBar Height="4"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding DownloadPercent, Mode=OneWay}"
+                                         Margin="0,6,0,0"
+                                         Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
                         <TextBlock Text="{x:Static res:Strings.HotkeySectionHeader}" FontWeight="SemiBold" Margin="0,20,0,0" />
                         <CheckBox Content="{x:Static res:Strings.HotkeyEnable}" IsChecked="{Binding HotkeyEnabled}" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

@@ -76,6 +76,36 @@ public interface IUpdateService
 
     /// <summary>落とした更新を、次にアプリが終わったときに当てる。</summary>
     void ApplyOnNextStart();
+
+    /// <summary>
+    /// この版はもう尋ねない（ADR-0028 決定 4）。
+    /// <b>インタフェースに置く。</b>実装型へキャストして呼ぶ形にすると、
+    /// キャストが外れたときに<b>黙って見送りが記録されない</b>（ADR-0041 決定 5）。
+    /// </summary>
+    void RememberSkipped(string version);
+
+    /// <summary>
+    /// 利用者が「今すぐ確認」を押したときの確認（ADR-0041 決定 3）。
+    ///
+    /// <para>
+    /// <see cref="CheckAsync"/> と**2 点だけ違う**。
+    /// </para>
+    /// <list type="number">
+    ///   <item>
+    ///     <b>「起動時に確認する」が切れていても確認する。</b>
+    ///     あの設定は<b>起動時</b>の話で、押された操作を断る理由にならない
+    ///   </item>
+    ///   <item>
+    ///     <b>見送りの記録を先に消す。</b>見送った版を黙って飛ばすと、
+    ///     押しても何も起きない状態になる
+    ///   </item>
+    /// </list>
+    /// <para>
+    /// <b>2 つとも「押したのに何も起きない」を作らないためのもの。</b>
+    /// 呼び出し側に任せると忘れるので、ここで両方やる。
+    /// </para>
+    /// </summary>
+    Task<UpdateCheckResult> CheckNowAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>

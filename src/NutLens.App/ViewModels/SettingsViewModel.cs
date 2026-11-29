@@ -1,7 +1,10 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using NutLens.App.Mvvm;
 using NutLens.App.Resources;
 using NutLens.Core.Diagnostics;
+using NutLens.Core.Distribution;
 using NutLens.Core.Input;
 using NutLens.Core.Sessions;
 using NutLens.Core.Settings;
@@ -21,6 +24,14 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly IHotkeyService hotkeys;
     private readonly IUserNotifier notifier;
     private readonly IConfirmation confirmation;
+    private readonly IUpdateService updates;
+
+    // --- 更新（ADR-0041） ---
+    private bool updateCheckOnStartup;
+    private string? updateStatus;
+    private string? availableVersion;
+    private int downloadPercent;
+    private bool downloading;
 
     private double intervalSeconds;
     private double durationSeconds;
@@ -51,6 +62,7 @@ public sealed class SettingsViewModel : ObservableObject
         IHotkeyService hotkeys,
         IUserNotifier notifier,
         IConfirmation confirmation,
+        IUpdateService updates,
         WebDetectionViewModel webDetection,
         HistoryViewModel history)
     {
@@ -58,6 +70,7 @@ public sealed class SettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(hotkeys);
         ArgumentNullException.ThrowIfNull(notifier);
         ArgumentNullException.ThrowIfNull(confirmation);
+        ArgumentNullException.ThrowIfNull(updates);
         ArgumentNullException.ThrowIfNull(webDetection);
         ArgumentNullException.ThrowIfNull(history);
 
@@ -65,11 +78,16 @@ public sealed class SettingsViewModel : ObservableObject
         this.hotkeys = hotkeys;
         this.notifier = notifier;
         this.confirmation = confirmation;
+        this.updates = updates;
         this.WebDetection = webDetection;
         this.History = history;
 
         this.SaveCommand = new RelayCommand(this.Save);
         this.ChangeDataRootCommand = new RelayCommand(this.ChangeDataRoot);
+        this.CheckForUpdatesCommand = new AsyncRelayCommand(this.CheckForUpdatesAsync);
+        this.ApplyUpdateCommand = new AsyncRelayCommand(
+            this.ApplyUpdateAsync,
+            () => this.AvailableVersion is not null);
 
         this.Load();
         this.RefreshDataRoot();
@@ -88,6 +106,64 @@ public sealed class SettingsViewModel : ObservableObject
     public WebDetectionViewModel WebDetection { get; }
 
     public HistoryViewModel History { get; }
+
+    public AsyncRelayCommand CheckForUpdatesCommand { get; }
+
+    public AsyncRelayCommand ApplyUpdateCommand { get; }
+
+    /// <summary>
+    /// 起動時に更新を確認するか（D-02）。
+    /// <b>設定の項目は前からあったが、UI が無かった</b>（ADR-0041 背景 1）。
+    /// README が「設定画面で切れます」と書いているのに、切る場所が無かった。
+    /// </summary>
+    public bool UpdateCheckOnStartup
+    {
+        get => this.updateCheckOnStartup;
+        set => this.SetProperty(ref this.updateCheckOnStartup, value);
+    }
+
+    /// <summary>最後の確認の結果。見送った版もここに出る（ADR-0041 決定 6）。</summary>
+    public string? UpdateStatus
+    {
+        get => this.updateStatus;
+        private set
+        {
+            if (this.SetProperty(ref this.updateStatus, value))
+            {
+                this.RaisePropertyChanged(nameof(this.HasUpdateStatus));
+            }
+        }
+    }
+
+    public bool HasUpdateStatus => !string.IsNullOrWhiteSpace(this.UpdateStatus);
+
+    /// <summary>見つかった版。<c>null</c> なら「当てる」ボタンを出さない。</summary>
+    public string? AvailableVersion
+    {
+        get => this.availableVersion;
+        private set
+        {
+            if (this.SetProperty(ref this.availableVersion, value))
+            {
+                this.RaisePropertyChanged(nameof(this.HasAvailableUpdate));
+                this.ApplyUpdateCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasAvailableUpdate => this.AvailableVersion is not null;
+
+    public int DownloadPercent
+    {
+        get => this.downloadPercent;
+        private set => this.SetProperty(ref this.downloadPercent, value);
+    }
+
+    public bool IsDownloadingUpdate
+    {
+        get => this.downloading;
+        private set => this.SetProperty(ref this.downloading, value);
+    }
 
     public RelayCommand SaveCommand { get; }
 
@@ -340,6 +416,9 @@ public sealed class SettingsViewModel : ObservableObject
         this.maxTurns = settings.Claude.MaxTurns;
         this.availabilityRegion = settings.Availability.Region;
         this.availabilityMaxTurns = settings.Availability.MaxTurns;
+
+        this.updateCheckOnStartup = settings.Update.CheckOnStartup;
+        this.UpdateStatus = DescribeLastCheck(settings.Update);
         this.whisperEnabled = settings.Whisper.Enabled;
         this.whisperModelPath = settings.Whisper.ModelPath;
         this.ocrEnabled = settings.Ocr.Enabled;
@@ -414,6 +493,10 @@ public sealed class SettingsViewModel : ObservableObject
                 Region = Blank(this.availabilityRegion),
                 MaxTurns = this.availabilityMaxTurns,
             },
+            Update = current.Update with
+            {
+                CheckOnStartup = this.updateCheckOnStartup,
+            },
             Whisper = current.Whisper with
             {
                 Enabled = this.whisperEnabled,
@@ -438,4 +521,101 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>空欄は null にする。「自動で探す」と「空文字のパス」を区別するため（D-05）。</summary>
     private static string? Blank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// 「今すぐ確認」（ADR-0041 決定 3）。
+    ///
+    /// <para>
+    /// <see cref="IUpdateService.CheckNowAsync"/> が
+    /// 「起動時に確認する」の設定を無視し、見送りの記録も消す。
+    /// <b>ここで条件を書かない。</b>書くと、呼ぶ場所が増えたときに食い違う。
+    /// </para>
+    /// </summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        this.UpdateStatus = Strings.UpdateChecking;
+        this.AvailableVersion = null;
+
+        UpdateCheckResult result = await this.updates
+            .CheckNowAsync(CancellationToken.None)
+            .ConfigureAwait(true);
+
+        this.UpdateStatus = Describe(result);
+
+        // 当てられるのは「見つかった」ときだけ。
+        // NotInstalled（開発中の実行・ポータブル版）では当てられない。
+        this.AvailableVersion = result.Status == UpdateCheckStatus.Available
+            ? result.AvailableVersion
+            : null;
+    }
+
+    /// <summary>落として当てる。<b>同意の後にだけ落とす</b>（ADR-0028 決定 6）。</summary>
+    private async Task ApplyUpdateAsync()
+    {
+        if (this.AvailableVersion is not string version)
+        {
+            return;
+        }
+
+        if (!this.confirmation.Ask(Strings.UpdateApplyConfirmFormat(version), Strings.UpdateSectionHeader))
+        {
+            return;
+        }
+
+        this.IsDownloadingUpdate = true;
+        this.DownloadPercent = 0;
+
+        try
+        {
+            Progress<int> progress = new(percent => this.DownloadPercent = percent);
+
+            bool downloaded = await this.updates
+                .DownloadAsync(progress, CancellationToken.None)
+                .ConfigureAwait(true);
+
+            if (!downloaded)
+            {
+                this.notifier.ShowError(Strings.UpdateDownloadFailed);
+                return;
+            }
+
+            // 戻ってこない。
+            this.updates.ApplyAndRestart();
+        }
+        finally
+        {
+            this.IsDownloadingUpdate = false;
+        }
+    }
+
+    private static string Describe(UpdateCheckResult result) => result.Status switch
+    {
+        UpdateCheckStatus.Available => Strings.UpdateFoundFormat(result.AvailableVersion ?? "?"),
+        UpdateCheckStatus.UpToDate => Strings.UpdateUpToDate,
+        UpdateCheckStatus.NotInstalled => Strings.UpdateNotInstalled,
+        UpdateCheckStatus.Failed => Strings.UpdateCheckFailed,
+
+        // CheckNowAsync は Disabled を返さない（設定を見ないため）。
+        // Skipped も返らない（先に消している）。来たら文言より状態の名前を出す。
+        _ => result.Status.ToString(),
+    };
+
+    /// <summary>
+    /// 前回の確認の結果。<b>見送った版もここに出す</b>（ADR-0041 決定 6）。
+    /// 出さないと「更新が来ていない」のか「見送った」のかが利用者から区別できない。
+    /// </summary>
+    private static string? DescribeLastCheck(UpdateSettings update)
+    {
+        if (update.LastCheckedAt is not DateTimeOffset checkedAt)
+        {
+            return null;
+        }
+
+        string when = checkedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+        string what = update.LastCheckResult ?? string.Empty;
+
+        return string.IsNullOrWhiteSpace(what)
+            ? when
+            : $"{when} — {what}";
+    }
 }

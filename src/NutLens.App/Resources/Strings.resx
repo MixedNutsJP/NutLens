@@ -895,4 +895,25 @@
   <data name="AvailabilityReportedHint" xml:space="preserve">
     <value>まとめ記事の記載のみ。サービス側では確認できていません</value>
   </data>
+  <data name="UpdateSectionHeader" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="UpdateCheckNow" xml:space="preserve">
+    <value>今すぐ確認</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>確認しています…</value>
+  </data>
+  <data name="UpdateNotInstalled" xml:space="preserve">
+    <value>インストールされていないため更新できません（ポータブル版か、開発中の実行です）。</value>
+  </data>
+  <data name="UpdateApplyNow" xml:space="preserve">
+    <value>ダウンロードして再起動</value>
+  </data>
+  <data name="UpdateApplyConfirmFormat" xml:space="preserve">
+    <value>{0} をダウンロードして再起動します。よろしいですか？</value>
+  </data>
+  <data name="UpdateManualHint" xml:space="preserve">
+    <value>「起動時に確認する」を切っていても、このボタンからは確認できます。見送った版もここから入れ直せます。</value>
+  </data>
 </root>
