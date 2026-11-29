@@ -21,6 +21,14 @@ public sealed class AnalyzerTemplateDeployer : IAnalyzerTemplateDeployer
     public const string SchemaRelativePath = "schema/result.schema.json";
     public const string SkillRelativePath = ".claude/skills/identify-movie/SKILL.md";
 
+    /// <summary>
+    /// 配信先の調査（F-29 / ADR-0040）。<b>必須にしない。</b>
+    /// 利用者が編集用の analyzer/ を持っている場合、更新で足されたこの 2 つは入っていない。
+    /// 必須にすると<b>本体の解析まで落ちる</b>ので、無ければ配信先の機能だけを無効にする。
+    /// </summary>
+    public const string AvailabilityPromptName = "availability-prompt.md";
+    public const string AvailabilitySchemaRelativePath = "schema/availability.schema.json";
+
     private readonly IAppDataPaths paths;
     private readonly string installedRoot;
 
@@ -78,7 +86,19 @@ public sealed class AnalyzerTemplateDeployer : IAnalyzerTemplateDeployer
             Path.Combine(layout.Root, PromptTemplateName),
             Path.Combine(layout.Root, ToNativePath(SchemaRelativePath)),
             SchemaRelativePath,
-            Path.Combine(layout.Root, ToNativePath(SkillRelativePath)));
+            Path.Combine(layout.Root, ToNativePath(SkillRelativePath)),
+            OptionalPath(layout.Root, AvailabilityPromptName),
+            OptionalPath(layout.Root, ToNativePath(AvailabilitySchemaRelativePath)));
+    }
+
+    /// <summary>
+    /// 配置された後に見て、無ければ <c>null</c>。
+    /// <b>例外にしない。</b>必須にできない理由は <see cref="AnalyzerFiles"/> に書いてある。
+    /// </summary>
+    private static string? OptionalPath(string root, string relative)
+    {
+        string path = Path.Combine(root, relative);
+        return File.Exists(path) ? path : null;
     }
 
     private static void VerifyRequiredFiles(string source)

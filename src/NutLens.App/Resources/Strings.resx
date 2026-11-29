@@ -823,4 +823,67 @@
   <data name="HistoryNoCandidate" xml:space="preserve">
     <value>（候補なし）</value>
   </data>
+  <data name="AvailabilitySectionHeader" xml:space="preserve">
+    <value>配信先</value>
+  </data>
+  <data name="AvailabilityLookUp" xml:space="preserve">
+    <value>配信先を調べる</value>
+  </data>
+  <data name="AvailabilityLookingUp" xml:space="preserve">
+    <value>調べています…</value>
+  </data>
+  <data name="AvailabilityHint" xml:space="preserve">
+    <value>この候補を公式に配信しているサービスを Claude Code が調べます。押したときだけ走りますが、1 回で解析本体より多くの利用枠を使うことがあります。</value>
+  </data>
+  <data name="AvailabilityAsOfFormat" xml:space="preserve">
+    <value>{0} 時点で確認</value>
+  </data>
+  <data name="AvailabilityVerified" xml:space="preserve">
+    <value>配信ページで確認</value>
+  </data>
+  <data name="AvailabilityReported" xml:space="preserve">
+    <value>まとめ記事の記載のみ（未確認）</value>
+  </data>
+  <data name="AvailabilityKindSubscription" xml:space="preserve">
+    <value>見放題</value>
+  </data>
+  <data name="AvailabilityKindRental" xml:space="preserve">
+    <value>レンタル</value>
+  </data>
+  <data name="AvailabilityKindPurchase" xml:space="preserve">
+    <value>購入</value>
+  </data>
+  <data name="AvailabilityKindFreeWithAds" xml:space="preserve">
+    <value>広告つき無料</value>
+  </data>
+  <data name="AvailabilityKindUnknown" xml:space="preserve">
+    <value>種別不明</value>
+  </data>
+  <data name="AvailabilityNotesHeader" xml:space="preserve">
+    <value>補足</value>
+  </data>
+  <data name="AvailabilityNotFound" xml:space="preserve">
+    <value>配信しているサービスを確認できませんでした。配信されていないとは限りません。</value>
+  </data>
+  <data name="AvailabilityFailed" xml:space="preserve">
+    <value>配信先を調べられませんでした。</value>
+  </data>
+  <data name="AvailabilityTemplateMissing" xml:space="preserve">
+    <value>配信先を調べるためのファイルが見つかりません。編集用の analyzer フォルダを使っている場合は、availability-prompt.md と schema/availability.schema.json を同梱版からコピーしてください。</value>
+  </data>
+  <data name="AvailabilityCaution" xml:space="preserve">
+    <value>配信状況と価格は変わります。視聴の前にサービス側で確認してください。</value>
+  </data>
+  <data name="SettingsAvailabilityHeader" xml:space="preserve">
+    <value>配信先の調査</value>
+  </data>
+  <data name="SettingsAvailabilityRegion" xml:space="preserve">
+    <value>調べる地域（ISO 3166-1 の 2 文字。空なら Windows の地域設定に従います）</value>
+  </data>
+  <data name="SettingsAvailabilityEffectiveRegionFormat" xml:space="preserve">
+    <value>いまは {0} として調べます</value>
+  </data>
+  <data name="SettingsAvailabilityMaxTurns" xml:space="preserve">
+    <value>ターン数の上限（解析本体とは別。増やすと費用も増えます）</value>
+  </data>
 </root>

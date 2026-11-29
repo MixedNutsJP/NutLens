@@ -141,6 +141,32 @@ public sealed record OcrSettings
 }
 
 /// <summary>自動更新（D-02 / ADR-0028）。</summary>
+/// <summary>配信先の調査（F-29 / ADR-0040）。</summary>
+public sealed record AvailabilitySettings
+{
+    public const int MinMaxTurns = 1;
+    public const int MaxMaxTurns = 100;
+
+    /// <summary>
+    /// 調べる地域（ISO 3166-1 の 2 文字。例 <c>JP</c>）。
+    /// <b>空なら OS の地域を使う</b>（ADR-0040 決定 6）。日本固定にしない。
+    /// </summary>
+    public string? Region { get; init; }
+
+    /// <summary>
+    /// ターン数の上限。<b>本体の解析（<see cref="ClaudeSettings.MaxTurns"/>）と別に持つ</b>
+    /// （ADR-0040 決定 7）。共有すると片方を増やしたときに両方の費用が増える。
+    /// 既定の 10 は実測で成立した値（1 作品のみ）。
+    /// </summary>
+    public int MaxTurns { get; init; } = 10;
+
+    public AvailabilitySettings Normalize() => this with
+    {
+        Region = string.IsNullOrWhiteSpace(this.Region) ? null : this.Region.Trim(),
+        MaxTurns = Math.Clamp(this.MaxTurns, MinMaxTurns, MaxMaxTurns),
+    };
+}
+
 public sealed record UpdateSettings
 {
     /// <summary>
@@ -302,6 +328,12 @@ public sealed record NutLensSettings
     public SetupSettings Setup { get; init; } = new();
 
     /// <summary>
+    /// 配信先の調査（F-29 / ADR-0040）。
+    /// 版は上げていない。既存の項目の意味が変わらないため。
+    /// </summary>
+    public AvailabilitySettings Availability { get; init; } = new();
+
+    /// <summary>
     /// 古い版の設定ファイルを今の版に直す。読み込み時にだけ呼ぶ。
     ///
     /// 版 1 の <c>duplicateThreshold</c> は 64 bit 中の値で、既定は 5 だった。
@@ -345,6 +377,7 @@ public sealed record NutLensSettings
             Hotkey = (this.Hotkey ?? new HotkeySettings()).Normalize(),
             Update = this.Update ?? new UpdateSettings(),
             Setup = this.Setup ?? new SetupSettings(),
+            Availability = (this.Availability ?? new AvailabilitySettings()).Normalize(),
         };
     }
 }

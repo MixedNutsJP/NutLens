@@ -129,6 +129,34 @@ The API key is removed from Control Panel → Credential Manager → Windows Cre
 > leaves tabs and sidebars — **the unchanging majority of the picture** — to drown out the
 > differences between scenes.
 
+## 配信先を調べる / Where to watch
+
+解析結果の候補ごとに**「配信先を調べる」**ボタンがあります。押すと、その作品を
+**公式に配信しているサービス**を Claude Code が調べます（U-NEXT・Hulu・Netflix など）。
+
+Each candidate in the result has a **"配信先を調べる"** (look up where to watch) button.
+It asks Claude Code which **official** services currently carry that title.
+
+- **押したときだけ走ります。** 解析と同時には調べません。
+  1 回で解析本体より多くの利用枠を使うことがあります
+  （実測 $0.69 相当。**定額プランでは請求額ではなく利用量として効きます**）
+- **候補ごとに調べられます。** 第一候補が外れていたら、第二候補で押し直せます
+- 結果は 2 つに分かれます。**✅ はサービスの配信ページを開いて確認できたもの**、
+  **⚠️ はまとめ記事に載っていただけ**で未確認のものです
+- **「配信されていない」とは言いません。** 確認できなかったサービスは
+  「確認できなかった」として補足に出ます。配信状況は月単位で変わります
+- 調べる地域は **Windows の地域設定**に従います（設定画面で変えられます）
+- **履歴には残しません。** 古い配信情報を「調べた結果」として見せないためです
+
+- **It only runs when you press it**, never automatically alongside the analysis.
+- **Per candidate**, so you can retry on the second one.
+- **✅ means the service's own page was opened and checked**; **⚠️ means it was only
+  mentioned in an article** and could not be confirmed.
+- **It never claims a title is unavailable** — unconfirmed services are listed as
+  "could not confirm". Availability changes month to month.
+- The region follows your Windows setting (changeable in Settings).
+- **Not kept in the history**, so stale availability is never shown as a finding.
+
 ## 撮影したデータの扱い / What happens to the captured data
 
 **最も気をつけているところです。**
@@ -260,6 +288,7 @@ When you change it, you choose whether to bring the existing data along.
 | **自動更新** | **一度も更新していない** / **No update has ever been applied** |
 | アンインストール（履歴とモデルが残る） | **実機で確認** / **Checked** |
 | モデルのダウンロード | **実機で確認**（中断と再開は未検証） / **Checked** (resume not tested) |
+| 配信先の調査 | **実機で通し確認**（1 作品。確認済み 3 件・未確認 8 件に分かれた）。**画面は未目視。日本以外の地域は未実測** / **Checked end to end** on one title; **UI not yet seen, non-JP regions not measured** |
 | CI（ビルドとテスト） | **実機で確認**（初回 push で `build` / `docs` とも成功） / **Checked** (both jobs passed on the first push) |
 | リリースの自動化（タグ打ち） | **実機で確認**（v0.1.0 を公開。`vpk` / Inno Setup / ISCC がランナーで動いた） / **Checked** |
 

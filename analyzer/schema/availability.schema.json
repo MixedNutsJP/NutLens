@@ -1,0 +1,44 @@
+{
+  "title": "NutLens 配信先の調査結果",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["services", "notes"],
+  "properties": {
+    "services": {
+      "description": "公式の配信サービスだけ。確認できなかったサービスはここに入れず notes に書く。無ければ空の配列。",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "confirmation"],
+        "properties": {
+          "name": {
+            "description": "サービス名。利用者が見て分かる表記（例: U-NEXT / Amazon Prime Video）。",
+            "type": "string"
+          },
+          "kind": {
+            "description": "視聴の形。分からない場合は unknown にする。推測で埋めない。",
+            "type": "string",
+            "enum": ["subscription", "rental", "purchase", "free_ads", "unknown"]
+          },
+          "confirmation": {
+            "description": "verified はそのサービスの配信ページを開いて作品が載っていることを確認したもの。reported は検索結果やまとめ記事に載っていただけのもの。迷ったら reported。",
+            "type": "string",
+            "enum": ["verified", "reported"]
+          },
+          "url": {
+            "description": "その作品の配信ページ。確認に使った URL。無い場合は省略する。",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "description": "補足。確認できなかったサービス、情報が食い違っていたこと、価格や契約の条件など。1 件 1 行で簡潔に。",
+      "type": "array",
+      "maxItems": 15,
+      "items": { "type": "string" }
+    }
+  }
+}

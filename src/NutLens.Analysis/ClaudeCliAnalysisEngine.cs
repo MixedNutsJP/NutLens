@@ -212,8 +212,17 @@ public sealed class ClaudeCliAnalysisEngine : IAnalysisEngine
         return info;
     }
 
+    /// <summary>
+    /// 使わせるツール集合。<b>ログと引数で食い違わせないため、決めるのはここ 1 箇所。</b>
+    /// 指定が無ければ本体の解析の既定（ADR-0006）。
+    /// </summary>
+    internal static string ResolveTools(ClaudeInvocation invocation) =>
+        string.IsNullOrWhiteSpace(invocation.Tools) ? AllowedTools : invocation.Tools;
+
     internal static IReadOnlyList<string> BuildArguments(ClaudeInvocation invocation)
     {
+        string tools = ResolveTools(invocation);
+
         List<string> arguments =
         [
             "-p",
@@ -223,8 +232,9 @@ public sealed class ClaudeCliAnalysisEngine : IAnalysisEngine
             "--json-schema", invocation.SchemaJson,
 
             // ツール集合そのものを絞る（--allowedTools は許可リストで、ツール自体は残る）。
-            "--tools", AllowedTools,
-            "--allowedTools", AllowedTools,
+            // 呼び出し側が絞り込んでいればそれを使う（ADR-0040 決定 8：配信先の調査は Read を外す）。
+            "--tools", tools,
+            "--allowedTools", tools,
 
             // 問い合わせが必要な操作は、誰にも聞かずに拒否する。
             "--permission-prompts", "none",
@@ -271,7 +281,7 @@ public sealed class ClaudeCliAnalysisEngine : IAnalysisEngine
         builder.AppendLine(CultureInfo.InvariantCulture, $"作業ディレクトリ : {invocation.WorkingDirectory}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"セッション ID : {invocation.SessionId}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"再調査       : {invocation.Resume}");
-        builder.AppendLine(CultureInfo.InvariantCulture, $"許可ツール   : {AllowedTools}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"許可ツール   : {ResolveTools(invocation)}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"最大ターン   : {invocation.MaxTurns}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"プロンプト長 : {invocation.Prompt.Length} 文字");
         builder.AppendLine(CultureInfo.InvariantCulture, $"スキーマ長   : {invocation.SchemaJson.Length} 文字");

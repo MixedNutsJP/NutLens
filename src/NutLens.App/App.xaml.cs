@@ -306,6 +306,10 @@ public partial class App : Application
             AppContext.BaseDirectory));
         services.AddSingleton<IAnalysisService, AnalysisService>();
 
+        // --- 配信先の調査（F-29 / ADR-0040。本体の解析とは別の呼び出し） ---
+        services.AddSingleton<AvailabilityResultParser>();
+        services.AddSingleton<IAvailabilityService, AvailabilityService>();
+
         // --- Web Detection（段階 3'。外部へ出るのは NutLens.Analysis だけ。ADR-0011 / 0019） ---
         services.AddSingleton<ISecretStore, CredentialManagerSecretStore>();
         services.AddSingleton<IWebDetectionClient, VisionWebDetectionClient>();

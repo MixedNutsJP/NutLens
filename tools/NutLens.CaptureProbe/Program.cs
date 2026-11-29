@@ -158,6 +158,28 @@ internal static class Program
                 .GetResult();
         }
 
+        // F-29 / ADR-0040 の通し確認：配信先を調べる。
+        //   --availability "<セッションフォルダ>" "<題名>" [年]
+        int availabilityIndex = Array.IndexOf(args, "--availability");
+        if (availabilityIndex >= 0 && availabilityIndex + 2 < args.Length)
+        {
+            string sessionDirectory = args[availabilityIndex + 1];
+            string title = args[availabilityIndex + 2];
+
+            int? year = null;
+            if (availabilityIndex + 3 < args.Length
+                && int.TryParse(args[availabilityIndex + 3], CultureInfo.InvariantCulture, out int parsedYear))
+            {
+                year = parsedYear;
+            }
+
+            int availabilityTurns = (int)ParseDouble(numeric, 0, 10);
+            return AvailabilityProbe
+                .RunAsync(sessionDirectory, title, year, availabilityTurns)
+                .GetAwaiter()
+                .GetResult();
+        }
+
         Console.WriteLine($"WGC 利用可否: {WgcFrameSourceFactory.IsSupported}");
         if (!WgcFrameSourceFactory.IsSupported)
         {

@@ -43,7 +43,11 @@ public sealed class AnalysisServiceTests : IDisposable
             templatePath,
             schemaPath,
             "schema/result.schema.json",
-            Path.Combine(this.layout.Root, ".claude", "skills", "identify-movie", "SKILL.md"));
+            Path.Combine(this.layout.Root, ".claude", "skills", "identify-movie", "SKILL.md"),
+
+            // 配信先の 2 ファイルは任意（ADR-0040）。本体の解析は無くても通る。
+            AvailabilityPromptPath: null,
+            AvailabilitySchemaPath: null);
     }
 
     public void Dispose()

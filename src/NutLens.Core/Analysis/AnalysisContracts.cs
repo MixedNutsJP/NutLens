@@ -56,6 +56,11 @@ public interface IClaudeCliLocator
 }
 
 /// <summary>claude を 1 回起動するための指示。</summary>
+/// <param name="Tools">
+/// 使わせるツール集合（カンマ区切り）。<c>null</c> なら本体の解析の既定
+/// （<c>Read,WebSearch,WebFetch</c>。ADR-0006）。
+/// <b>配信先の調査は <c>WebSearch,WebFetch</c> だけに絞る</b>（ADR-0040 決定 8）。
+/// </param>
 public sealed record ClaudeInvocation(
     string WorkingDirectory,
     string Prompt,
@@ -64,7 +69,8 @@ public sealed record ClaudeInvocation(
     int MaxTurns,
     string LogFilePath,
     bool Resume,
-    string? ExecutablePath);
+    string? ExecutablePath,
+    string? Tools = null);
 
 /// <summary>claude の生の実行結果。パース前。</summary>
 public sealed record ClaudeRunOutput(
@@ -131,12 +137,33 @@ public interface IAnalysisResultParser
 }
 
 /// <summary>セッションフォルダに配置した analyzer 一式の場所（F-23 / ADR-0014）。</summary>
+/// <param name="AvailabilityPromptPath">
+/// 配信先を調べるプロンプト（F-29 / ADR-0040）。<b>無ければ <c>null</c>。</b>
+/// </param>
+/// <param name="AvailabilitySchemaPath">
+/// 配信先のスキーマ（F-29）。<b>無ければ <c>null</c>。</b>
+///
+/// <para>
+/// <b>この 2 つを必須にしない。</b>利用者が <c>%LOCALAPPDATA%\\NutLens\\analyzer\\</c> を
+/// 編集していると、そちらが優先される（ADR-0014 決定 2）。更新で足された新しいファイルは
+/// 利用者の複製には入っていないので、必須にすると
+/// <b>本体の解析まで「テンプレートが壊れている」で落ちる。</b>
+/// 無い場合は配信先の機能だけを使えなくする。
+/// </para>
+/// </param>
 public sealed record AnalyzerFiles(
     string ClaudeMarkdownPath,
     string PromptTemplatePath,
     string SchemaPath,
     string SchemaRelativePath,
-    string SkillPath);
+    string SkillPath,
+    string? AvailabilityPromptPath,
+    string? AvailabilitySchemaPath)
+{
+    /// <summary>配信先を調べられるか（両方そろっているか）。</summary>
+    public bool SupportsAvailability =>
+        this.AvailabilityPromptPath is not null && this.AvailabilitySchemaPath is not null;
+}
 
 /// <summary>analyzer/ をセッションフォルダへ複製する役。</summary>
 public interface IAnalyzerTemplateDeployer
