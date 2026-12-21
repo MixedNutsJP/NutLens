@@ -7,14 +7,18 @@ using NutLens.Core.Sessions;
 namespace NutLens.Core.Analysis;
 
 /// <summary>
-/// `claude -p --output-format json` の標準出力を読む（ADR-0012）。
+/// <c>claude -p --output-format json</c> および <c>agy --output-format stream-json</c> の
+/// 標準出力を読む（ADR-0012 / ADR-0043）。
 ///
-/// 結果は <c>structured_output</c>（オブジェクト）と <c>result</c>（同じ内容の文字列）の
-/// 両方に入る（実測）。前者を使い、後者を予備にする。
+/// 結果は <c>structured_output</c>（オブジェクト）を第一に、
+/// <c>result</c> / <c>response</c>（文字列）を予備にする。
 /// 片方しか見ない実装は、そのフィールドが将来の版で消えたときに全面的に止まる。
 /// </summary>
 public sealed class AnalysisResultParser : IAnalysisResultParser
 {
+    private const string MaxTurnsMessage =
+        "解析が最大ターン数に達して打ち切られました。設定でターン数を増やすか、フレーム枚数を減らしてください。";
+
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -33,112 +37,43 @@ public sealed class AnalysisResultParser : IAnalysisResultParser
                 output,
                 raw,
                 output.ExitCode == 0
-                    ? "Claude Code が何も出力しませんでした。"
-                    : $"Claude Code が異常終了しました（終了コード {output.ExitCode}）。");
+                    ? "解析エンジンが何も出力しませんでした。"
+                    : $"解析エンジンが異常終了しました（終了コード {output.ExitCode}）。");
         }
 
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(raw);
-        }
-        catch (JsonException exception)
+        using CliOutputEnvelope envelope = CliOutputEnvelope.Parse(
+            raw,
+            "解析エンジンの出力を JSON として読めませんでした");
+
+        if (!envelope.Parsed)
         {
             return Failure(
                 sessionId,
                 output,
                 raw,
-                $"Claude Code の出力を JSON として読めませんでした: {exception.Message}");
+                envelope.ParseError ?? "解析エンジンの出力を JSON として読めませんでした。");
         }
 
-        using (document)
+        JsonElement root = envelope.Root;
+        AnalysisRunInfo runInfo = ReadRunInfo(sessionId, root, envelope.ConversationId, output.Duration);
+
+        string? failure = CliOutputEnvelope.DetectFailure(root, output.ExitCode, MaxTurnsMessage);
+        if (failure is not null)
         {
-            JsonElement root = document.RootElement;
-            AnalysisRunInfo runInfo = ReadRunInfo(sessionId, root, output.Duration);
-
-            string? failure = DetectFailure(root, output.ExitCode);
-            if (failure is not null)
-            {
-                return new AnalysisOutcome(false, null, runInfo, raw, failure);
-            }
-
-            if (!TryReadResult(root, out AnalysisResult? result, out string? readError))
-            {
-                return new AnalysisOutcome(false, null, runInfo, raw, readError);
-            }
-
-            return new AnalysisOutcome(true, result, runInfo, raw, null);
+            return new AnalysisOutcome(false, null, runInfo, raw, failure);
         }
-    }
 
-    /// <summary>
-    /// 失敗の判定は 3 つを見る（ADR-0012 決定 2）。
-    /// 終了コードだけ・<c>is_error</c> だけでは取りこぼす組み合わせがある。
-    /// </summary>
-    private static string? DetectFailure(JsonElement root, int exitCode)
-    {
-        if (exitCode != 0)
+        if (!CliOutputEnvelope.TryExtractPayload<AnalysisResult>(
+            root,
+            TryDeserialize,
+            "解析エンジンの出力に解析結果が入っていませんでした。",
+            out AnalysisResult? result,
+            out string? readError))
         {
-            return $"Claude Code が異常終了しました（終了コード {exitCode}）。";
+            return new AnalysisOutcome(false, null, runInfo, raw, readError);
         }
 
-        if (root.TryGetProperty("is_error", out JsonElement isError)
-            && isError.ValueKind == JsonValueKind.True)
-        {
-            return "Claude Code がエラーを返しました。";
-        }
-
-        if (root.TryGetProperty("subtype", out JsonElement subtype)
-            && subtype.ValueKind == JsonValueKind.String
-            && !string.Equals(subtype.GetString(), "success", StringComparison.Ordinal))
-        {
-            string value = subtype.GetString() ?? string.Empty;
-            return string.Equals(value, "error_max_turns", StringComparison.Ordinal)
-                ? "解析が最大ターン数に達して打ち切られました。設定でターン数を増やすか、フレーム枚数を減らしてください。"
-                : $"Claude Code が success 以外で終了しました（subtype: {value}）。";
-        }
-
-        return null;
-    }
-
-    private static bool TryReadResult(
-        JsonElement root,
-        out AnalysisResult? result,
-        out string? error)
-    {
-        string? firstError = null;
-
-        // 第一：structured_output（オブジェクトのまま入っている）
-        if (root.TryGetProperty("structured_output", out JsonElement structured)
-            && structured.ValueKind == JsonValueKind.Object)
-        {
-            if (TryDeserialize(structured.GetRawText(), out result, out firstError))
-            {
-                error = null;
-                return true;
-            }
-        }
-
-        // 予備：result（同じ内容の JSON 文字列）
-        if (root.TryGetProperty("result", out JsonElement resultText)
-            && resultText.ValueKind == JsonValueKind.String)
-        {
-            string? text = resultText.GetString();
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                if (TryDeserialize(text, out result, out string? secondError))
-                {
-                    error = null;
-                    return true;
-                }
-
-                firstError ??= secondError;
-            }
-        }
-
-        result = null;
-        error = firstError ?? "Claude Code の出力に解析結果が入っていませんでした。";
-        return false;
+        return new AnalysisOutcome(true, result, runInfo, raw, null);
     }
 
     private static bool TryDeserialize(string json, out AnalysisResult? result, out string? error)
@@ -165,7 +100,11 @@ public sealed class AnalysisResultParser : IAnalysisResultParser
         }
     }
 
-    private static AnalysisRunInfo ReadRunInfo(SessionId sessionId, JsonElement root, TimeSpan duration)
+    private static AnalysisRunInfo ReadRunInfo(
+        SessionId sessionId,
+        JsonElement root,
+        string? conversationId,
+        TimeSpan duration)
     {
         // 出力側の session_id を正とする（ADR-0007 決定 2）。
         SessionId reported = sessionId;
@@ -189,14 +128,17 @@ public sealed class AnalysisResultParser : IAnalysisResultParser
         string? stopReason = root.TryGetProperty("stop_reason", out JsonElement stopElement)
             && stopElement.ValueKind == JsonValueKind.String
                 ? stopElement.GetString()
-                : null;
+                : root.TryGetProperty("status", out JsonElement statusElement)
+                    && statusElement.ValueKind == JsonValueKind.String
+                        ? statusElement.GetString()
+                        : null;
 
         int denials = root.TryGetProperty("permission_denials", out JsonElement denialsElement)
             && denialsElement.ValueKind == JsonValueKind.Array
                 ? denialsElement.GetArrayLength()
                 : 0;
 
-        return new AnalysisRunInfo(reported, turns, cost, stopReason, denials, duration);
+        return new AnalysisRunInfo(reported, turns, cost, stopReason, denials, duration, conversationId);
     }
 
     private static AnalysisOutcome Failure(

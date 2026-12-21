@@ -1,9 +1,9 @@
-# 詳細設計書（段階 2：Claude Code 連携）
+# 詳細設計書（段階 2：解析エンジン連携 — Claude Code / Antigravity CLI）
 
-- 版：0.2（実装後の姿に合わせて更新）
-- 最終更新：2026-11-13
-- 対応要件：F-21〜F-27、5.4、7 章（analyzer/）
-- 前提：`docs/design/01-overview.md`、ADR-0006 / 0007 / 0011 / 0012 / 0013 / 0014
+- 版：0.3（ADR-0043：Antigravity CLI 切り替え対応を追加）
+- 最終更新：2026-12-22
+- 対応要件：F-21〜F-27、F-29、5.4、7 章（analyzer/）
+- 前提：`docs/design/01-overview.md`、ADR-0006 / 0007 / 0011 / 0012 / 0013 / 0014 / 0038 / 0040 / **0043**
 - **この文書は設計の変更と同じ作業の中で更新する**
 
 ---
@@ -39,6 +39,10 @@ NutLens.App  →  NutLens.Capture   →  NutLens.Core
 |---|---|
 | `ClaudeCliLocator` | `claude` を探して `--version` で確かめる |
 | `ClaudeCliAnalysisEngine` | `claude -p` の起動・標準出力の受け取り・`claude.log` の書き出し |
+| `AntigravityCliLocator` | `agy` を探して `--version` で確かめる（ADR-0043） |
+| `AntigravityCliAnalysisEngine` | `agy` の `stream-json` 起動・一時権限設定の生成・`agy.log` の書き出し（ADR-0043） |
+| `AntigravityUsabilityProbe` | 初回セットアップ時の `agy` 疎通確認（押されたときだけ。ADR-0029 / ADR-0043） |
+| `RoutingAnalysisEngine` | `AnalysisProvider` に応じて Claude / Antigravity エンジンへ振り分ける（ADR-0043） |
 | `AnalyzerTemplateDeployer` | `analyzer/` をセッションフォルダへ複製する |
 | `ClaudeTranscriptLocator` | 会話履歴の `.jsonl` を**探す**（組み立てない。ADR-0013 決定 3） |
 
@@ -354,6 +358,63 @@ public sealed record ClaudeExecutable(string Path, bool RequiresCmdShell, string
 
 **失敗しても `AnalysisOutcome` は返す。** `RawOutput` を画面に出せるようにするため。
 例外にするのは「そもそも起動できなかった」ときだけ。
+
+---
+
+## 6.6 Antigravity CLI（`agy`）の起動（ADR-0043）
+
+設定の `AnalysisProvider` が `Antigravity` のときに選択される。既定は `Claude` のまま。
+
+### 引数と標準入力（ADR-0038 準拠）
+
+`agy` の `-p` は引数必須フラグであり、プロンプトを標準入力から渡すには
+`--input-format stream-json --output-format stream-json` を用いる（実測）。
+
+```
+agy
+  --input-format stream-json
+  --output-format stream-json
+  --model <Antigravity.Model。既定 gemini-4-neon-high>
+  --json-schema <セッションフォルダ内のスキーマファイルパス>
+  --settings <セッションフォルダ内の agy-settings.json>
+  --disable-slash-commands
+  --print-timeout <秒数>s
+  [--conversation <前回の conversation_id>]   ← 再調査・配信先調査のときのみ
+```
+
+```
+標準入力 ← {"event":"user","message":{"content":"<プロンプト本文>"}}  …… 1 行書いてすぐ Close()
+```
+
+### 権限の絞り込み（ADR-0006 相当）
+
+`--dangerously-skip-permissions` は使わない。起動のたびにセッションフォルダへ
+`agy-settings.json` を書き出し、`--settings` にパスを渡す（一時データなので終了時に自動削除）。
+
+| 用途 | 固定設定 | `permissions.allow` | `permissions.deny` |
+|---|---|---|---|
+| 本体の解析 | `agentMode: ""` / `toolPermission: "request-review"` / `allowNonWorkspaceAccess: false` | `read_url(*)` | `command(*)`, `write_file(*)`, `execute_url(*)`, `mcp(*)` |
+| 配信先の調査（F-29） | 同上 | `read_url(*)` | `read_file(*)`, `command(*)`, `write_file(*)`, `execute_url(*)`, `mcp(*)` |
+| 疎通確認（セットアップ） | 同上 | なし | `read_file(*)`, `write_file(*)`, `command(*)`, `read_url(*)`, `execute_url(*)`, `mcp(*)` |
+
+### `agy` の探し方（D-05）
+
+| 順 | 場所 |
+|---|---|
+| 1 | 設定の `Antigravity.ExecutablePath`（利用者が指定） |
+| 2 | `%LOCALAPPDATA%\agy\bin\agy.exe` |
+| 3 | `PATH` 上の `agy.exe` / `agy.cmd` / `agy` |
+
+### 出力のパースと会話 ID の引き継ぎ（ADR-0012 / ADR-0043）
+
+- 標準出力・標準エラーはそのままセッションフォルダの `agy.log` に書く
+- `AnalysisResultParser` / `AvailabilityResultParser` は、Claude Code の単一 JSON と
+  Antigravity の NDJSON（`event == "result"` の `result` オブジェクト）の両方を受け付ける
+- `result.structured_output` を第一、`result.response` を予備として逆直列化する
+- `result.conversation_id`（無ければ `init.conversation_id`）を `AnalysisRunInfo.ConversationId` に保持し、
+  再調査（F-27）と配信先調査（F-29）で `--conversation` に引き継ぐ
+- `analyzer/` には Antigravity 用の `GEMINI.md` と `.agents/skills/identify-movie/SKILL.md` を併置する
+  （既存の編集用 `analyzer/` を壊さないよう、Claude 実行時の必須ファイルには含めない）
 
 ---
 

@@ -580,4 +580,43 @@ public static class Strings
 
     public static string UpdateApplyConfirmFormat(string version) =>
         Format(nameof(UpdateApplyConfirmFormat), version);
+
+    // --- Antigravity CLI 切り替え対応（ADR-0043） ---
+
+    public static string AnalysisProviderClaude => Get(nameof(AnalysisProviderClaude));
+
+    public static string AnalysisProviderAntigravity => Get(nameof(AnalysisProviderAntigravity));
+
+    public static string SettingsAnalysisProvider => Get(nameof(SettingsAnalysisProvider));
+
+    public static string SettingsAntigravityPath => Get(nameof(SettingsAntigravityPath));
+
+    public static string SettingsAntigravityModel => Get(nameof(SettingsAntigravityModel));
+
+    public static string SettingsAntigravityTimeout => Get(nameof(SettingsAntigravityTimeout));
+
+    public static string SettingsAntigravityAvailabilityTimeout => Get(nameof(SettingsAntigravityAvailabilityTimeout));
+
+    public static string ErrorAntigravityNotFoundFormat(string searchedPaths) =>
+        Format(nameof(ErrorAntigravityNotFoundFormat), searchedPaths);
+
+    public static string ErrorAntigravityExecution => Get(nameof(ErrorAntigravityExecution));
+
+    public static string SendNoticeFormat(string providerName) =>
+        Format(nameof(SendNoticeFormat), providerName);
+
+    public static string SendToProviderFormat(string providerName) =>
+        Format(nameof(SendToProviderFormat), providerName);
+
+    public static string DataNoticeAntigravityTranscript => Get(nameof(DataNoticeAntigravityTranscript));
+
+    public static string SetupProviderHeader => Get(nameof(SetupProviderHeader));
+
+    public static string SetupCheckAntigravityInstalled => Get(nameof(SetupCheckAntigravityInstalled));
+
+    public static string SetupCheckAntigravityUsable => Get(nameof(SetupCheckAntigravityUsable));
+
+    public static string SetupAntigravityMissing => Get(nameof(SetupAntigravityMissing));
+
+    public static string SetupOpenAntigravityDocs => Get(nameof(SetupOpenAntigravityDocs));
 }

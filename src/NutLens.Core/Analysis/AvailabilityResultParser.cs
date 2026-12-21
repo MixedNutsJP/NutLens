@@ -6,15 +6,19 @@ using System.Text.Json.Serialization;
 namespace NutLens.Core.Analysis;
 
 /// <summary>
-/// 配信先の調査結果を読む（F-29 / ADR-0040）。
+/// 配信先の調査結果を読む（F-29 / ADR-0040 / ADR-0043）。
 ///
 /// <para>
 /// 読み方は <see cref="AnalysisResultParser"/> と同じ（ADR-0012）。
-/// <c>structured_output</c> を第一に、<c>result</c> を予備にする。
+/// <c>structured_output</c> を第一に、<c>result</c> / <c>response</c> を予備にする。
+/// Claude Code の単一 JSON と Antigravity CLI の NDJSON の両方を読む。
 /// </para>
 /// </summary>
 public sealed class AvailabilityResultParser
 {
+    private const string MaxTurnsMessage =
+        "配信先の調査が最大ターン数に達して打ち切られました。設定でターン数を増やしてください。";
+
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -31,103 +35,42 @@ public sealed class AvailabilityResultParser
         {
             return AvailabilityOutcome.Failed(
                 output.ExitCode == 0
-                    ? "Claude Code が何も出力しませんでした。"
-                    : $"Claude Code が異常終了しました（終了コード {output.ExitCode}）。",
+                    ? "解析エンジンが何も出力しませんでした。"
+                    : $"解析エンジンが異常終了しました（終了コード {output.ExitCode}）。",
                 raw);
         }
 
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(raw);
-        }
-        catch (JsonException exception)
+        using CliOutputEnvelope envelope = CliOutputEnvelope.Parse(
+            raw,
+            "配信先の調査結果を JSON として読めませんでした");
+
+        if (!envelope.Parsed)
         {
             return AvailabilityOutcome.Failed(
-                $"配信先の調査結果を JSON として読めませんでした: {exception.Message}",
+                envelope.ParseError ?? "配信先の調査結果を JSON として読めませんでした。",
                 raw);
         }
 
-        using (document)
+        JsonElement root = envelope.Root;
+
+        string? failure = CliOutputEnvelope.DetectFailure(root, output.ExitCode, MaxTurnsMessage);
+        if (failure is not null)
         {
-            JsonElement root = document.RootElement;
-
-            string? failure = DetectFailure(root, output.ExitCode);
-            if (failure is not null)
-            {
-                return AvailabilityOutcome.Failed(failure, raw);
-            }
-
-            if (!TryReadResult(root, region, out AvailabilityResult? result, out string? readError))
-            {
-                return AvailabilityOutcome.Failed(readError!, raw);
-            }
-
-            return AvailabilityOutcome.Ok(result!, raw);
-        }
-    }
-
-    private static string? DetectFailure(JsonElement root, int exitCode)
-    {
-        if (exitCode != 0)
-        {
-            return $"Claude Code が異常終了しました（終了コード {exitCode}）。";
+            return AvailabilityOutcome.Failed(failure, raw);
         }
 
-        if (root.TryGetProperty("is_error", out JsonElement isError)
-            && isError.ValueKind == JsonValueKind.True)
+        if (!CliOutputEnvelope.TryExtractPayload<AvailabilityResult>(
+            root,
+            (string json, out AvailabilityResult? parsed, out string? error) =>
+                TryDeserialize(json, region, out parsed, out error),
+            "出力に配信先の調査結果が入っていませんでした。",
+            out AvailabilityResult? result,
+            out string? readError))
         {
-            return "Claude Code がエラーを返しました。";
+            return AvailabilityOutcome.Failed(readError!, raw);
         }
 
-        if (root.TryGetProperty("subtype", out JsonElement subtype)
-            && subtype.ValueKind == JsonValueKind.String
-            && !string.Equals(subtype.GetString(), "success", StringComparison.Ordinal))
-        {
-            string value = subtype.GetString() ?? string.Empty;
-            return string.Equals(value, "error_max_turns", StringComparison.Ordinal)
-                ? "配信先の調査が最大ターン数に達して打ち切られました。設定でターン数を増やしてください。"
-                : $"Claude Code が success 以外で終了しました（subtype: {value}）。";
-        }
-
-        return null;
-    }
-
-    private static bool TryReadResult(
-        JsonElement root,
-        string region,
-        out AvailabilityResult? result,
-        out string? error)
-    {
-        string? firstError = null;
-
-        if (root.TryGetProperty("structured_output", out JsonElement structured)
-            && structured.ValueKind == JsonValueKind.Object
-            && TryDeserialize(structured.GetRawText(), region, out result, out firstError))
-        {
-            error = null;
-            return true;
-        }
-
-        if (root.TryGetProperty("result", out JsonElement resultText)
-            && resultText.ValueKind == JsonValueKind.String)
-        {
-            string? text = resultText.GetString();
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                if (TryDeserialize(text, region, out result, out string? secondError))
-                {
-                    error = null;
-                    return true;
-                }
-
-                firstError ??= secondError;
-            }
-        }
-
-        result = null;
-        error = firstError ?? "出力に配信先の調査結果が入っていませんでした。";
-        return false;
+        return AvailabilityOutcome.Ok(result!, raw);
     }
 
     private static bool TryDeserialize(

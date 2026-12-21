@@ -3,6 +3,7 @@ using NutLens.App.Mvvm;
 using NutLens.App.Resources;
 using NutLens.Core.Analysis;
 using NutLens.Core.Sessions;
+using NutLens.Core.Settings;
 
 namespace NutLens.App.ViewModels;
 
@@ -16,6 +17,7 @@ public sealed class PromptReviewViewModel : ObservableObject
     private readonly IAnalysisService analysisService;
     private readonly IUserNotifier notifier;
     private readonly SessionLayout layout;
+    private readonly AnalysisProvider provider;
 
     private string prompt = string.Empty;
     private string? sourceUrl;
@@ -27,7 +29,8 @@ public sealed class PromptReviewViewModel : ObservableObject
     public PromptReviewViewModel(
         IAnalysisService analysisService,
         IUserNotifier notifier,
-        SessionLayout layout)
+        SessionLayout layout,
+        AnalysisProvider provider = AnalysisProvider.Claude)
     {
         ArgumentNullException.ThrowIfNull(analysisService);
         ArgumentNullException.ThrowIfNull(notifier);
@@ -36,6 +39,7 @@ public sealed class PromptReviewViewModel : ObservableObject
         this.analysisService = analysisService;
         this.notifier = notifier;
         this.layout = layout;
+        this.provider = provider;
 
         this.RebuildCommand = new RelayCommand(this.Rebuild);
         this.Rebuild();
@@ -77,6 +81,15 @@ public sealed class PromptReviewViewModel : ObservableObject
     }
 
     public string FrameCountText => Strings.FrameCountFormat(this.frameCount);
+
+    public string SendNoticeText => Strings.SendNoticeFormat(ProviderLabel(this.provider));
+
+    public string SendButtonText => Strings.SendToProviderFormat(ProviderLabel(this.provider));
+
+    private static string ProviderLabel(AnalysisProvider provider) =>
+        provider == AnalysisProvider.Antigravity
+            ? "Antigravity CLI"
+            : "Claude Code";
 
     public UserNotes Notes => new(this.SourceUrl, this.AuthorName, this.Caption, this.FreeText);
 

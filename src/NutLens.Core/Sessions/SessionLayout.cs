@@ -19,6 +19,8 @@ public sealed class SessionLayout
     public const string WebDetectionFileName = "web_detection.json";
     public const string PromptFileName = "prompt.md";
     public const string ClaudeLogFileName = "claude.log";
+    public const string AntigravityLogFileName = "agy.log";
+    public const string AntigravitySettingsFileName = "agy-settings.json";
 
     public SessionLayout(string workRoot, SessionId id)
     {
@@ -33,6 +35,8 @@ public sealed class SessionLayout
         this.WebDetectionFile = Path.Combine(this.Root, WebDetectionFileName);
         this.PromptFile = Path.Combine(this.Root, PromptFileName);
         this.ClaudeLogFile = Path.Combine(this.Root, ClaudeLogFileName);
+        this.AntigravityLogFile = Path.Combine(this.Root, AntigravityLogFileName);
+        this.AntigravitySettingsFile = Path.Combine(this.Root, AntigravitySettingsFileName);
     }
 
     public SessionId Id { get; }
@@ -59,6 +63,18 @@ public sealed class SessionLayout
 
     /// <summary>段階 2 で使う。claude の標準出力・標準エラーを書く。</summary>
     public string ClaudeLogFile { get; }
+
+    /// <summary>Antigravity CLI（agy）の標準出力・標準エラーを書く（ADR-0043）。</summary>
+    public string AntigravityLogFile { get; }
+
+    /// <summary>Antigravity CLI（agy）のセッション限定権限設定ファイル（ADR-0043 決定 3）。</summary>
+    public string AntigravitySettingsFile { get; }
+
+    /// <summary>エンジンごとのログファイルの場所。</summary>
+    public string LogFileFor(Settings.AnalysisProvider provider) =>
+        provider == Settings.AnalysisProvider.Antigravity
+            ? this.AntigravityLogFile
+            : this.ClaudeLogFile;
 
     /// <summary>
     /// フレームのファイル名。例: <c>frame_001_t0002.0s.jpg</c>

@@ -18,14 +18,19 @@ namespace NutLens.App.ViewModels;
 public sealed class SetupCheckViewModel : ObservableObject
 {
     private SetupCheck state;
+    private string label;
 
-    public SetupCheckViewModel(SetupCheck state)
+    public SetupCheckViewModel(SetupCheck state, AnalysisProvider provider = AnalysisProvider.Claude)
     {
         this.state = state;
-        this.Label = Describe(state.Kind);
+        this.label = Describe(state.Kind, provider);
     }
 
-    public string Label { get; }
+    public string Label
+    {
+        get => this.label;
+        private set => this.SetProperty(ref this.label, value);
+    }
 
     public SetupCheckKind Kind => this.state.Kind;
 
@@ -53,19 +58,24 @@ public sealed class SetupCheckViewModel : ObservableObject
         _ => "❓",
     };
 
-    public void Update(SetupCheck value)
+    public void Update(SetupCheck value, AnalysisProvider provider = AnalysisProvider.Claude)
     {
         this.state = value;
+        this.Label = Describe(value.Kind, provider);
         this.RaisePropertyChanged(nameof(this.Satisfied));
         this.RaisePropertyChanged(nameof(this.Detail));
         this.RaisePropertyChanged(nameof(this.HasDetail));
         this.RaisePropertyChanged(nameof(this.Mark));
     }
 
-    private static string Describe(SetupCheckKind kind) => kind switch
+    private static string Describe(SetupCheckKind kind, AnalysisProvider provider) => kind switch
     {
-        SetupCheckKind.ClaudeInstalled => Strings.SetupCheckClaudeInstalled,
-        SetupCheckKind.ClaudeUsable => Strings.SetupCheckClaudeUsable,
+        SetupCheckKind.ClaudeInstalled => provider == AnalysisProvider.Antigravity
+            ? Strings.SetupCheckAntigravityInstalled
+            : Strings.SetupCheckClaudeInstalled,
+        SetupCheckKind.ClaudeUsable => provider == AnalysisProvider.Antigravity
+            ? Strings.SetupCheckAntigravityUsable
+            : Strings.SetupCheckClaudeUsable,
         SetupCheckKind.WhisperModel => Strings.SetupCheckWhisperModel,
         _ => Strings.SetupCheckOcrLanguage,
     };
@@ -115,6 +125,7 @@ public sealed class SetupViewModel : ObservableObject
     private readonly IUserNotifier notifier;
 
     private CancellationTokenSource? downloading;
+    private AnalysisProviderChoice selectedProviderChoice;
     private WhisperModelViewModel? selectedModel;
     private string? downloadStatus;
     private double downloadRatio;
@@ -146,6 +157,10 @@ public sealed class SetupViewModel : ObservableObject
             () => !this.IsDownloading && this.SelectedModel is not null);
         this.CancelDownloadCommand = new RelayCommand(this.CancelDownload, () => this.IsDownloading);
 
+        this.AnalysisProviders = AnalysisProviderChoice.CreateAll();
+        AnalysisProvider initialProvider = this.LoadCurrentProvider();
+        this.selectedProviderChoice = FindProviderChoice(this.AnalysisProviders, initialProvider);
+
         foreach (WhisperModelChoice model in WhisperModelChoice.All)
         {
             this.Models.Add(new WhisperModelViewModel(model));
@@ -156,6 +171,29 @@ public sealed class SetupViewModel : ObservableObject
 
         this.Recheck();
     }
+
+    public IReadOnlyList<AnalysisProviderChoice> AnalysisProviders { get; }
+
+    public AnalysisProvider SelectedProvider => this.selectedProviderChoice.Provider;
+
+    public AnalysisProviderChoice SelectedProviderChoice
+    {
+        get => this.selectedProviderChoice;
+        set
+        {
+            if (value is not null && this.SetProperty(ref this.selectedProviderChoice, value))
+            {
+                this.PersistProvider(value.Provider);
+                this.RaisePropertyChanged(nameof(this.SelectedProvider));
+                this.RaisePropertyChanged(nameof(this.OpenEngineDocsLabel));
+                this.ResetUsableCheckAndRecheck();
+            }
+        }
+    }
+
+    public string OpenEngineDocsLabel => this.SelectedProvider == AnalysisProvider.Antigravity
+        ? Strings.SetupOpenAntigravityDocs
+        : Strings.SetupOpenClaudeDocs;
 
     public ObservableCollection<SetupCheckViewModel> Checks { get; } = [];
 
@@ -208,6 +246,8 @@ public sealed class SetupViewModel : ObservableObject
 
     private void Recheck()
     {
+        AnalysisProvider provider = this.SelectedProvider;
+
         // 利用枠を使わない確認だけ（ADR-0029 決定 1）。
         IReadOnlyList<SetupCheck> results = this.checker.CheckWithoutSpendingQuota();
 
@@ -215,14 +255,14 @@ public sealed class SetupViewModel : ObservableObject
         {
             foreach (SetupCheck result in results)
             {
-                this.Checks.Add(new SetupCheckViewModel(result));
+                this.Checks.Add(new SetupCheckViewModel(result, provider));
             }
 
-            // claude -p の確認は自動で走らせないので、**未確認**の行として置く。
+            // 疎通確認は自動で走らせないので、**未確認**の行として置く。
             // 「使えない」にしない。押していないだけなので。
-            this.Checks.Insert(1, new SetupCheckViewModel(SetupCheck.Unknown(
-                SetupCheckKind.ClaudeUsable,
-                Strings.SetupClaudeUsableUnchecked)));
+            this.Checks.Insert(1, new SetupCheckViewModel(
+                SetupCheck.Unknown(SetupCheckKind.ClaudeUsable, Strings.SetupClaudeUsableUnchecked),
+                provider));
 
             return;
         }
@@ -233,10 +273,67 @@ public sealed class SetupViewModel : ObservableObject
             {
                 if (row.Kind == result.Kind)
                 {
-                    row.Update(result);
+                    row.Update(result, provider);
                 }
             }
         }
+    }
+
+    private void ResetUsableCheckAndRecheck()
+    {
+        AnalysisProvider provider = this.SelectedProvider;
+
+        foreach (SetupCheckViewModel row in this.Checks)
+        {
+            if (row.Kind == SetupCheckKind.ClaudeUsable)
+            {
+                row.Update(
+                    SetupCheck.Unknown(SetupCheckKind.ClaudeUsable, Strings.SetupClaudeUsableUnchecked),
+                    provider);
+            }
+        }
+
+        this.Recheck();
+    }
+
+    private AnalysisProvider LoadCurrentProvider()
+    {
+        try
+        {
+            return this.settingsStore.Load().AnalysisProvider;
+        }
+        catch (SettingsCorruptedException)
+        {
+            return AnalysisProvider.Claude;
+        }
+    }
+
+    private void PersistProvider(AnalysisProvider provider)
+    {
+        try
+        {
+            NutLensSettings current = this.settingsStore.Load();
+            this.settingsStore.Save(current with { AnalysisProvider = provider });
+        }
+        catch (Exception exception) when (exception is SettingsCorruptedException or IOException)
+        {
+            this.notifier.ShowError(exception.Message);
+        }
+    }
+
+    private static AnalysisProviderChoice FindProviderChoice(
+        IReadOnlyList<AnalysisProviderChoice> choices,
+        AnalysisProvider provider)
+    {
+        foreach (AnalysisProviderChoice choice in choices)
+        {
+            if (choice.Provider == provider)
+            {
+                return choice;
+            }
+        }
+
+        return choices[0];
     }
 
     private async Task CheckClaudeUsableAsync()
@@ -244,6 +341,7 @@ public sealed class SetupViewModel : ObservableObject
         this.SetBusy(true);
         try
         {
+            AnalysisProvider provider = this.SelectedProvider;
             SetupCheck result = await this.checker
                 .CheckClaudeUsableAsync(CancellationToken.None)
                 .ConfigureAwait(true);
@@ -252,7 +350,7 @@ public sealed class SetupViewModel : ObservableObject
             {
                 if (row.Kind == SetupCheckKind.ClaudeUsable)
                 {
-                    row.Update(result);
+                    row.Update(result, provider);
                 }
             }
         }

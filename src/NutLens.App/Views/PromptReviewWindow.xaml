@@ -94,14 +94,14 @@
 
         <!-- 送信前の注意（D-07） -->
         <TextBlock Grid.Row="3"
-                   Text="{x:Static res:Strings.SendNotice}"
+                   Text="{Binding SendNoticeText}"
                    TextWrapping="Wrap"
                    Margin="0,12,0,0"
                    Opacity="0.8" />
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="{x:Static res:Strings.Cancel}" IsCancel="True" />
-            <Button Content="{x:Static res:Strings.SendToClaude}" Click="OnSendClick" IsDefault="True" />
+            <Button Content="{Binding SendButtonText}" Click="OnSendClick" IsDefault="True" />
         </StackPanel>
     </Grid>
 </Window>

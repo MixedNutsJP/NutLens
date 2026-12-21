@@ -55,12 +55,28 @@ public interface IClaudeCliLocator
     ClaudeExecutable Locate(string? configuredPath);
 }
 
-/// <summary>claude を 1 回起動するための指示。</summary>
+/// <summary>`agy`（Antigravity CLI）の実行ファイル（ADR-0043）。</summary>
+public sealed record AntigravityExecutable(string Path, bool RequiresCmdShell, string Version);
+
+/// <summary>`agy` を探して動作を確かめる役（ADR-0043 / D-05）。</summary>
+public interface IAntigravityCliLocator
+{
+    /// <summary>見つからなければ <see cref="Diagnostics.AntigravityNotFoundException"/>。</summary>
+    AntigravityExecutable Locate(string? configuredPath);
+}
+
+/// <summary>解析エンジンを 1 回起動するための指示。</summary>
 /// <param name="Tools">
 /// 使わせるツール集合（カンマ区切り）。<c>null</c> なら本体の解析の既定
 /// （<c>Read,WebSearch,WebFetch</c>。ADR-0006）。
 /// <b>配信先の調査は <c>WebSearch,WebFetch</c> だけに絞る</b>（ADR-0040 決定 8）。
 /// </param>
+/// <param name="Provider">使う解析エンジン。既定は <see cref="Settings.AnalysisProvider.Claude"/>（ADR-0043）。</param>
+/// <param name="SchemaFilePath">スキーマファイルのパス。Antigravity CLI はファイルパスで受け取る。</param>
+/// <param name="Model">モデル ID。Antigravity CLI の <c>--model</c> に渡す。</param>
+/// <param name="Timeout">タイムアウト。Antigravity CLI の <c>--print-timeout</c> に渡す。</param>
+/// <param name="ConversationId">Antigravity CLI で前回の会話を再開するための ID（<c>--conversation</c>）。</param>
+/// <param name="SettingsFilePath">Antigravity CLI の一時権限設定ファイルを書き出すパス（<c>--settings</c>）。</param>
 public sealed record ClaudeInvocation(
     string WorkingDirectory,
     string Prompt,
@@ -70,7 +86,13 @@ public sealed record ClaudeInvocation(
     string LogFilePath,
     bool Resume,
     string? ExecutablePath,
-    string? Tools = null);
+    string? Tools = null,
+    Settings.AnalysisProvider Provider = Settings.AnalysisProvider.Claude,
+    string? SchemaFilePath = null,
+    string? Model = null,
+    TimeSpan? Timeout = null,
+    string? ConversationId = null,
+    string? SettingsFilePath = null);
 
 /// <summary>claude の生の実行結果。パース前。</summary>
 public sealed record ClaudeRunOutput(
@@ -110,14 +132,18 @@ public sealed record AnalysisResult(
     IReadOnlyList<string> UnverifiedPoints,
     IReadOnlyList<string> SearchQueriesUsed);
 
-/// <summary>画面に出す実行の情報（ADR-0012 決定 3）。</summary>
+/// <summary>画面に出す実行の情報（ADR-0012 決定 3 / ADR-0043 決定 4）。</summary>
+/// <param name="ConversationId">
+/// エンジンが返した会話 ID。Antigravity CLI では再調査・配信先調査の <c>--conversation</c> に引き継ぐ。
+/// </param>
 public sealed record AnalysisRunInfo(
     SessionId SessionId,
     int Turns,
     decimal? CostUsd,
     string? StopReason,
     int PermissionDenialCount,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    string? ConversationId = null);
 
 /// <summary>
 /// 1 回の解析の顛末。

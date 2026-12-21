@@ -210,6 +210,18 @@ public interface IClaudeProbe
 }
 
 /// <summary>
+/// <c>agy</c>（Antigravity CLI）がログイン済みで動くかを 1 回だけ確かめる（ADR-0029 / ADR-0043）。
+/// <b>呼ぶと利用者の利用枠を使う。</b>押されたときだけ呼ぶこと。
+/// </summary>
+public interface IAntigravityProbe
+{
+    Task<ClaudeProbeResult> ProbeAsync(
+        string? configuredPath,
+        string? model,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// 選べる Whisper のモデル（D-04 / ADR-0034）。
 ///
 /// <b>表示の言葉はここに入れない</b>（ADR-0026 決定 2 / ADR-0034 決定 6）。

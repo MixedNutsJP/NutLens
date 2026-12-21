@@ -18,11 +18,11 @@ Report it privately through
 
 - **撮影した画像・音声**（一時データとして消える前提のものです）
 - **API キー**（Google Cloud Vision のもの。資格情報マネージャーにあります）
-- **`claude.log`**（プロンプトの内容が入っています）
+- **`claude.log` / `agy.log`**（プロンプトの内容が入っています）
 
 - **Captured images or audio** (they are meant to be deleted)
 - **Your API key** (the Google Cloud Vision one, kept in Credential Manager)
-- **`claude.log`** (it contains the prompt)
+- **`claude.log` / `agy.log`** (they contain the prompt)
 
 代わりに、**何をしようとして何が起きたか**を書いてください。
 Describe **what you tried and what happened** instead.
@@ -34,7 +34,8 @@ Describe **what you tried and what happened** instead.
 
 | 相手 / Party | 向き / Direction | いつ / When | 内容 / What |
 |---|---|---|---|
-| **Claude Code**（利用者の PC 上） | 送信 / out | 解析のとき / On analysis | フレーム画像・文字起こし・OCR・メモ。**そこから先は Claude Code の責任範囲** / Frames, transcript, OCR, notes |
+| **Claude Code**（利用者の PC 上・既定） | 送信 / out | 解析のとき / On analysis | フレーム画像・文字起こし・OCR・メモ。**そこから先は Claude Code の責任範囲** / Frames, transcript, OCR, notes |
+| **Antigravity CLI（`agy`）**（利用者の PC 上・設定で選択時のみ） | 送信 / out | 解析のとき / On analysis | フレーム画像・文字起こし・OCR・メモ。**そこから先は Antigravity CLI の責任範囲** / Frames, transcript, OCR, notes |
 | **GitHub Releases** | 受信 / in | 起動時の更新確認（切れます） / Update check at startup (can be turned off) | 公開されている版の一覧。**送るデータはありません** / The list of releases. **Nothing is sent** |
 | **Hugging Face** | 受信 / in | 利用者がモデルを落としたとき / When the user downloads a model | ggml モデル。**送るデータはありません** / The model file. **Nothing is sent** |
 | **Google Cloud Vision** | 送信 / out | **既定オフ。**同意し、API キーを入れたときだけ / **Off by default**; only after consent and an API key | 選んだフレーム（既定 3 枚まで） / The selected frames |
@@ -59,7 +60,7 @@ Describe **what you tried and what happened** instead.
 | 種類 / Kind | 置き場 / Where |
 |---|---|
 | Google Cloud Vision の API キー | **Windows 資格情報マネージャー**（`NutLens/GoogleCloudVision`）。設定ファイルにもログにも書きません / **Windows Credential Manager**; never in the settings file or logs |
-| Claude の資格情報 | **NutLens は触りません。** Claude Code が自分で持っています / **NutLens never touches these** |
+| Claude / Antigravity の資格情報 | **NutLens は触りません。** それぞれの CLI が自分で持っています / **NutLens never touches these** |
 
 詳しくは [ADR-0020](docs/adr/0020-keep-the-api-key-in-windows-credential-manager.md) を参照してください。
 See [ADR-0020](docs/adr/0020-keep-the-api-key-in-windows-credential-manager.md) for details.

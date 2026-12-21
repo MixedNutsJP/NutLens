@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using NutLens.Analysis;
 using NutLens.Capture.Audio;
 using NutLens.Capture.Graphics;
 using NutLens.Capture.Security;
 using NutLens.Capture.Text;
+using NutLens.Core.Analysis;
 using NutLens.Core.Media;
 using NutLens.Core.Security;
 using NutLens.Core.Sessions;
@@ -80,6 +82,10 @@ internal static class EnvironmentProbe
         PrintWebDetection(paths);
 
         Console.WriteLine();
+        Console.WriteLine("=== 解析エンジン（段階 2 / ADR-0043）===");
+        PrintAnalysisEngines();
+
+        Console.WriteLine();
         Console.WriteLine("=== 設定 ===");
         Console.WriteLine($"設定ファイル             : {paths.SettingsFile}");
         Console.WriteLine($"既定の重複しきい値       : {new CaptureSettings().DuplicateThreshold}（{NutLens.Core.Hashing.DHash.BitCount} bit 中）");
@@ -123,6 +129,29 @@ internal static class EnvironmentProbe
         Console.WriteLine(WebDetectionGate.CanSend(settings, hasKey)
             ? "判定                     : **送られる**"
             : $"判定                     : 送られない（{WebDetectionGate.DescribeSkip(settings, hasKey)}）");
+    }
+
+    private static void PrintAnalysisEngines()
+    {
+        try
+        {
+            ClaudeExecutable claude = new ClaudeCliLocator().Locate(null);
+            Console.WriteLine($"Claude Code (claude)     : {claude.Path} / {claude.Version}");
+        }
+        catch (NutLens.Core.Diagnostics.ClaudeNotFoundException)
+        {
+            Console.WriteLine("Claude Code (claude)     : 見つかりません");
+        }
+
+        try
+        {
+            AntigravityExecutable agy = new AntigravityCliLocator().Locate(null);
+            Console.WriteLine($"Antigravity CLI (agy)    : {agy.Path} / {agy.Version}");
+        }
+        catch (NutLens.Core.Diagnostics.AntigravityNotFoundException)
+        {
+            Console.WriteLine("Antigravity CLI (agy)    : 見つかりません");
+        }
     }
 
     private static void TryDelete(string path)

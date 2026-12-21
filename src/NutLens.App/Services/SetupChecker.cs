@@ -21,30 +21,38 @@ namespace NutLens.App.Services;
 /// </summary>
 public sealed class SetupChecker : ISetupChecker
 {
-    private readonly IClaudeCliLocator locator;
+    private readonly IClaudeCliLocator claudeLocator;
+    private readonly IAntigravityCliLocator antigravityLocator;
     private readonly ISettingsStore settingsStore;
     private readonly IAppDataPaths paths;
     private readonly IOcrEngine ocrEngine;
-    private readonly IClaudeProbe probe;
+    private readonly IClaudeProbe claudeProbe;
+    private readonly IAntigravityProbe antigravityProbe;
 
     public SetupChecker(
-        IClaudeCliLocator locator,
+        IClaudeCliLocator claudeLocator,
+        IAntigravityCliLocator antigravityLocator,
         ISettingsStore settingsStore,
         IAppDataPaths paths,
         IOcrEngine ocrEngine,
-        IClaudeProbe probe)
+        IClaudeProbe claudeProbe,
+        IAntigravityProbe antigravityProbe)
     {
-        ArgumentNullException.ThrowIfNull(locator);
+        ArgumentNullException.ThrowIfNull(claudeLocator);
+        ArgumentNullException.ThrowIfNull(antigravityLocator);
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(ocrEngine);
-        ArgumentNullException.ThrowIfNull(probe);
+        ArgumentNullException.ThrowIfNull(claudeProbe);
+        ArgumentNullException.ThrowIfNull(antigravityProbe);
 
-        this.locator = locator;
+        this.claudeLocator = claudeLocator;
+        this.antigravityLocator = antigravityLocator;
         this.settingsStore = settingsStore;
         this.paths = paths;
         this.ocrEngine = ocrEngine;
-        this.probe = probe;
+        this.claudeProbe = claudeProbe;
+        this.antigravityProbe = antigravityProbe;
     }
 
     public IReadOnlyList<SetupCheck> CheckWithoutSpendingQuota()
@@ -53,7 +61,9 @@ public sealed class SetupChecker : ISetupChecker
 
         return
         [
-            this.CheckClaude(settings),
+            settings.AnalysisProvider == AnalysisProvider.Antigravity
+                ? this.CheckAntigravity(settings)
+                : this.CheckClaude(settings),
             this.CheckModel(settings),
             this.CheckOcr(),
         ];
@@ -61,10 +71,16 @@ public sealed class SetupChecker : ISetupChecker
 
     public async Task<SetupCheck> CheckClaudeUsableAsync(CancellationToken cancellationToken)
     {
+        NutLensSettings settings = this.LoadSettings();
+
         // **ここで利用者の利用枠を使う。** 呼ぶのは押されたときだけ（ADR-0029 決定 1）。
-        ClaudeProbeResult result = await this.probe
-            .ProbeAsync(this.LoadSettings().Claude.ExecutablePath, cancellationToken)
-            .ConfigureAwait(false);
+        ClaudeProbeResult result = settings.AnalysisProvider == AnalysisProvider.Antigravity
+            ? await this.antigravityProbe
+                .ProbeAsync(settings.Antigravity.ExecutablePath, settings.Antigravity.Model, cancellationToken)
+                .ConfigureAwait(false)
+            : await this.claudeProbe
+                .ProbeAsync(settings.Claude.ExecutablePath, cancellationToken)
+                .ConfigureAwait(false);
 
         // 成功したときは文言を添えない。**マークが状態を示す**ので、
         // 「動きました」は印と同じことを二度言うだけになる。
@@ -78,7 +94,7 @@ public sealed class SetupChecker : ISetupChecker
         try
         {
             // --version を実行するだけ。**利用枠は使わない。**
-            ClaudeExecutable executable = this.locator.Locate(settings.Claude.ExecutablePath);
+            ClaudeExecutable executable = this.claudeLocator.Locate(settings.Claude.ExecutablePath);
             // 添えるのは**読む価値のある情報だけ**（場所と版）。「あります」は印が示す。
             return SetupCheck.Ok(
                 SetupCheckKind.ClaudeInstalled,
@@ -89,6 +105,26 @@ public sealed class SetupChecker : ISetupChecker
             return SetupCheck.Missing(SetupCheckKind.ClaudeInstalled, Resources.Strings.SetupClaudeMissing);
         }
         catch (ClaudeExecutionException exception)
+        {
+            return SetupCheck.Missing(SetupCheckKind.ClaudeInstalled, exception.Message);
+        }
+    }
+
+    private SetupCheck CheckAntigravity(NutLensSettings settings)
+    {
+        try
+        {
+            // --version を実行するだけ。**利用枠は使わない。**
+            AntigravityExecutable executable = this.antigravityLocator.Locate(settings.Antigravity.ExecutablePath);
+            return SetupCheck.Ok(
+                SetupCheckKind.ClaudeInstalled,
+                Resources.Strings.SetupClaudeFoundFormat(executable.Path, executable.Version));
+        }
+        catch (AntigravityNotFoundException)
+        {
+            return SetupCheck.Missing(SetupCheckKind.ClaudeInstalled, Resources.Strings.SetupAntigravityMissing);
+        }
+        catch (AntigravityExecutionException exception)
         {
             return SetupCheck.Missing(SetupCheckKind.ClaudeInstalled, exception.Message);
         }

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Windows;
 using NutLens.App.Resources;
 using NutLens.App.ViewModels;
+using NutLens.Core.Settings;
 
 namespace NutLens.App.Views;
 
@@ -15,6 +16,8 @@ public partial class SetupWindow : Window
     /// 手順を画面に焼き付けると、古くなったときに古いまま案内し続ける。
     /// </summary>
     private const string ClaudeDocsUrl = "https://docs.claude.com/en/docs/claude-code/setup";
+
+    private const string AntigravityDocsUrl = "https://antigravity.google/docs/install";
 
     private const string LanguageSettingsUri = "ms-settings:regionlanguage";
 
@@ -96,7 +99,10 @@ public partial class SetupWindow : Window
         base.OnClosing(e);
     }
 
-    private void OnOpenClaudeDocsClick(object sender, RoutedEventArgs e) => Open(ClaudeDocsUrl);
+    private void OnOpenClaudeDocsClick(object sender, RoutedEventArgs e) =>
+        Open(this.viewModel.SelectedProvider == AnalysisProvider.Antigravity
+            ? AntigravityDocsUrl
+            : ClaudeDocsUrl);
 
     private void OnOpenLanguageSettingsClick(object sender, RoutedEventArgs e) => Open(LanguageSettingsUri);
 

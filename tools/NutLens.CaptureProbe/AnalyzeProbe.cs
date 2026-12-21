@@ -19,7 +19,12 @@ namespace NutLens.CaptureProbe;
 /// </summary>
 internal static class AnalyzeProbe
 {
-    public static async Task<int> RunAsync(string sessionDirectory, int maxTurns, bool alsoResume = false)
+    public static async Task<int> RunAsync(
+        string sessionDirectory,
+        int maxTurns,
+        bool alsoResume = false,
+        AnalysisProvider provider = AnalysisProvider.Claude,
+        string? model = null)
     {
         if (!Directory.Exists(sessionDirectory))
         {
@@ -40,35 +45,66 @@ internal static class AnalyzeProbe
         SessionLayout layout = new(workRoot, sessionId);
         AppDataPaths paths = new(appRoot);
 
+        Console.WriteLine($"エンジン         : {provider}");
         Console.WriteLine($"セッション       : {sessionId}");
         Console.WriteLine($"作業ディレクトリ : {layout.Root}");
 
-        // claude を探す（D-05）。
-        ClaudeCliLocator locator = new();
-        ClaudeExecutable executable;
-        try
+        IAnalysisEngine engine;
+        if (provider == AnalysisProvider.Antigravity)
         {
-            executable = locator.Locate(null);
-        }
-        catch (Core.Diagnostics.ClaudeNotFoundException exception)
-        {
-            Console.Error.WriteLine(exception.Message);
-            foreach (string path in exception.SearchedPaths)
+            AntigravityCliLocator agyLocator = new();
+            AntigravityExecutable executable;
+            try
             {
-                Console.Error.WriteLine($"  探した場所: {path}");
+                executable = agyLocator.Locate(null);
+            }
+            catch (Core.Diagnostics.AntigravityNotFoundException exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                foreach (string path in exception.SearchedPaths)
+                {
+                    Console.Error.WriteLine($"  探した場所: {path}");
+                }
+
+                return 6;
             }
 
-            return 6;
+            Console.WriteLine($"agy              : {executable.Path}");
+            Console.WriteLine($"版               : {executable.Version}");
+            Console.WriteLine($"モデル           : {(string.IsNullOrWhiteSpace(model) ? AntigravitySettings.DefaultModel : model)}");
+            Console.WriteLine();
+            engine = new AntigravityCliAnalysisEngine(agyLocator);
         }
+        else
+        {
+            // claude を探す（D-05）。
+            ClaudeCliLocator locator = new();
+            ClaudeExecutable executable;
+            try
+            {
+                executable = locator.Locate(null);
+            }
+            catch (Core.Diagnostics.ClaudeNotFoundException exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                foreach (string path in exception.SearchedPaths)
+                {
+                    Console.Error.WriteLine($"  探した場所: {path}");
+                }
 
-        Console.WriteLine($"claude           : {executable.Path}");
-        Console.WriteLine($"版               : {executable.Version}");
-        Console.WriteLine($"cmd 経由         : {executable.RequiresCmdShell}");
-        Console.WriteLine();
+                return 6;
+            }
+
+            Console.WriteLine($"claude           : {executable.Path}");
+            Console.WriteLine($"版               : {executable.Version}");
+            Console.WriteLine($"cmd 経由         : {executable.RequiresCmdShell}");
+            Console.WriteLine();
+            engine = new ClaudeCliAnalysisEngine(locator);
+        }
 
         AnalysisService service = new(
             new AnalyzerTemplateDeployer(paths, AppContext.BaseDirectory),
-            new ClaudeCliAnalysisEngine(locator),
+            engine,
             new AnalysisResultParser(),
             new FileSystemFrameLister(),
             TimeProvider.System);
@@ -90,7 +126,14 @@ internal static class AnalyzeProbe
         }
 
         Console.WriteLine();
-        Console.WriteLine($"--- claude -p を起動します（最大 {maxTurns} ターン） ---");
+        Console.WriteLine(provider == AnalysisProvider.Antigravity
+            ? "--- agy を起動します ---"
+            : $"--- claude -p を起動します（最大 {maxTurns} ターン） ---");
+
+        AntigravitySettings agySettings = new AntigravitySettings
+        {
+            Model = string.IsNullOrWhiteSpace(model) ? AntigravitySettings.DefaultModel : model,
+        }.Normalize();
 
         AnalysisOutcome outcome = await service.AnalyzeAsync(
             new AnalysisRequest(
@@ -98,7 +141,9 @@ internal static class AnalyzeProbe
                 preparation.Analyzer,
                 preparation.Prompt,
                 new ClaudeSettings { MaxTurns = maxTurns },
-                Resume: false),
+                Resume: false,
+                Provider: provider,
+                Antigravity: agySettings),
             new Progress<AnalysisProgress>(p => Console.WriteLine($"  {p.Message}")),
             CancellationToken.None);
 
@@ -109,6 +154,7 @@ internal static class AnalyzeProbe
         Console.WriteLine($"費用             : {(outcome.RunInfo.CostUsd is decimal c ? $"${c:0.0000}" : "不明")}");
         Console.WriteLine($"停止理由         : {outcome.RunInfo.StopReason ?? "(なし)"}");
         Console.WriteLine($"拒否されたツール : {outcome.RunInfo.PermissionDenialCount} 件");
+        Console.WriteLine($"会話 ID          : {outcome.RunInfo.ConversationId ?? "(なし)"}");
         Console.WriteLine($"セッション照合   : {(outcome.RunInfo.SessionId == sessionId ? "一致" : $"不一致 → {outcome.RunInfo.SessionId}")}");
 
         if (!outcome.Succeeded)
@@ -148,7 +194,8 @@ internal static class AnalyzeProbe
             ? "会話履歴         : 見つかりませんでした"
             : $"会話履歴         : {transcript}（{new FileInfo(transcript).Length / 1024} KB）");
 
-        Console.WriteLine($"claude.log       : {(File.Exists(layout.ClaudeLogFile) ? $"{new FileInfo(layout.ClaudeLogFile).Length / 1024} KB" : "ありません")}");
+        string logFile = layout.LogFileFor(provider);
+        Console.WriteLine($"ログ             : {(File.Exists(logFile) ? $"{new FileInfo(logFile).Length / 1024} KB ({Path.GetFileName(logFile)})" : "ありません")}");
         Console.WriteLine($"prompt.md        : {(File.Exists(layout.PromptFile) ? "あり" : "ありません")}");
 
         if (!alsoResume)
@@ -156,9 +203,9 @@ internal static class AnalyzeProbe
             return 0;
         }
 
-        // F-27：追加情報を付けて --resume で続きを聞く。
+        // F-27：追加情報を付けて --resume / --conversation で続きを聞く。
         Console.WriteLine();
-        Console.WriteLine("--- 再調査（--resume）を試します ---");
+        Console.WriteLine("--- 再調査を試します ---");
 
         const string Additional = "追加情報：この画面は NutLens の動作確認用の窓です。"
             + "1 枚目の数字と 2 枚目の数字を、observed_features に「前回と同じ数字を覚えているか」の確認として入れてください。";
@@ -169,7 +216,10 @@ internal static class AnalyzeProbe
                 preparation.Analyzer,
                 ResumePromptForProbe(Additional),
                 new ClaudeSettings { MaxTurns = maxTurns },
-                Resume: true),
+                Resume: true,
+                Provider: provider,
+                Antigravity: agySettings,
+                ConversationId: outcome.RunInfo.ConversationId),
             new Progress<AnalysisProgress>(p => Console.WriteLine($"  {p.Message}")),
             CancellationToken.None);
 

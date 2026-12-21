@@ -89,6 +89,33 @@ public sealed class ClaudeExecutionException : NutLensException
     }
 }
 
+/// <summary>agy（Antigravity CLI）が見つからない、または --version が失敗した（ADR-0043 / D-05）。</summary>
+public sealed class AntigravityNotFoundException : NutLensException
+{
+    public AntigravityNotFoundException(string message, IReadOnlyList<string> searchedPaths)
+        : base(message)
+    {
+        this.SearchedPaths = searchedPaths;
+    }
+
+    /// <summary>探した場所。利用者に「どこを見たか」を示せないと、設定の直しようがない。</summary>
+    public IReadOnlyList<string> SearchedPaths { get; }
+}
+
+/// <summary>agy（Antigravity CLI）の起動そのものに失敗した（ADR-0043）。</summary>
+public sealed class AntigravityExecutionException : NutLensException
+{
+    public AntigravityExecutionException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public AntigravityExecutionException(string message)
+        : base(message)
+    {
+    }
+}
+
 /// <summary>analyzer/ が見つからない、または中身が足りない（F-23 / ADR-0014）。</summary>
 public sealed class AnalyzerTemplateException : NutLensException
 {
