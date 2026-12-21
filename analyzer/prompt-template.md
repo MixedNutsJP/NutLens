@@ -1,8 +1,8 @@
 以下は、ショート動画（映画紹介のフリップ動画）を再生している画面を
 一定間隔でキャプチャしたものです。元になった作品を特定してください。
 
-手順は `.claude/skills/identify-movie/SKILL.md` に従ってください。
-守るべきことは `CLAUDE.md` に書いてあります。
+手順はスキル（`.claude/skills/identify-movie/SKILL.md` または `.agents/skills/identify-movie/SKILL.md`）に従ってください。
+守るべきことは `CLAUDE.md`（Antigravity の場合は `GEMINI.md`）に書いてあります。
 **特に、顔から人物を特定しないでください。**
 
 ## フレーム

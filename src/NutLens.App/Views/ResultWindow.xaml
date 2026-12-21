@@ -332,21 +332,17 @@
                             </StackPanel>
                         </StackPanel>
 
+                        <TextBlock Text="{x:Static res:Strings.DataNoticeAntigravityTranscript}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Opacity="0.85"
+                                   Visibility="{Binding IsAntigravity, Converter={StaticResource BoolToVisibility}}" />
+
                         <TextBlock Text="{x:Static res:Strings.DataNoticeTranscriptNotFound}"
                                    TextWrapping="Wrap"
                                    Margin="0,8,0,0"
-                                   Opacity="0.8">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasTranscript}" Value="False">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                                   Opacity="0.8"
+                                   Visibility="{Binding ShowClaudeTranscriptNotFound, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Expander>
             </StackPanel>

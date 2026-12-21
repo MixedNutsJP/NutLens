@@ -1,6 +1,22 @@
 using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace NutLens.Core.Settings;
+
+/// <summary>
+/// 解析に使う外部 CLI エンジン（ADR-0043）。
+/// 既定は <see cref="Claude"/> を維持し、設定で切り替えられるようにする。
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<AnalysisProvider>))]
+public enum AnalysisProvider
+{
+    /// <summary>Claude Code（<c>claude -p</c>）。</summary>
+    Claude = 0,
+
+    /// <summary>Google Antigravity CLI（<c>agy</c>）。</summary>
+    Antigravity = 1,
+}
 
 /// <summary>
 /// 撮影の条件（F-02 / F-03 / F-05 / F-06）。
@@ -110,6 +126,65 @@ public sealed record ClaudeSettings
     public ClaudeSettings Normalize() => this with
     {
         MaxTurns = Math.Clamp(this.MaxTurns, MinMaxTurns, MaxMaxTurns),
+    };
+}
+
+/// <summary>
+/// Google Antigravity CLI（<c>agy</c>）の起動条件（ADR-0043）。
+/// <b>モデル名は固定列挙にしない。</b>将来の新モデルが出てもアプリ更新なしで使えるようにする（D-05）。
+/// </summary>
+public sealed record AntigravitySettings
+{
+    public const string DefaultModel = "gemini-4-neon-high";
+    public const int MinTimeoutSeconds = 30;
+    public const int MaxTimeoutSeconds = 1800;
+    public const int DefaultTimeoutSeconds = 300;
+    public const int MinAvailabilityTimeoutSeconds = 30;
+    public const int MaxAvailabilityTimeoutSeconds = 900;
+    public const int DefaultAvailabilityTimeoutSeconds = 180;
+
+    /// <summary>
+    /// 設定画面で候補として並べる主なモデル名（2026-12-22 に <c>agy models</c> で実測）。
+    /// 利用者はこれ以外のモデル ID も自由に入力できる。
+    /// </summary>
+    public static IReadOnlyList<string> SuggestedModels { get; } =
+    [
+        "gemini-4-neon-high",
+        "gemini-4-neon-xhigh",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-low",
+        "gemini-4-carbon-high",
+        "gemini-4-hydrogen-high",
+    ];
+
+    /// <summary><c>agy</c> コマンドのフルパス。<c>null</c> なら自動で探す（D-05）。</summary>
+    public string? ExecutablePath { get; init; }
+
+    /// <summary><c>--model</c> に渡すモデル ID。既定は <see cref="DefaultModel"/>。</summary>
+    public string Model { get; init; } = DefaultModel;
+
+    /// <summary>
+    /// 本体の解析のタイムアウト（秒）。<c>agy</c> には <c>--max-turns</c> が無いため
+    /// <c>--print-timeout</c> で実行時間を打ち切る（ADR-0043 決定 2）。
+    /// </summary>
+    public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
+
+    /// <summary>配信先の調査（F-29）のタイムアウト（秒）。本体と別に持つ。</summary>
+    public int AvailabilityTimeoutSeconds { get; init; } = DefaultAvailabilityTimeoutSeconds;
+
+    public TimeSpan Timeout => TimeSpan.FromSeconds(this.TimeoutSeconds);
+
+    public TimeSpan AvailabilityTimeout => TimeSpan.FromSeconds(this.AvailabilityTimeoutSeconds);
+
+    public AntigravitySettings Normalize() => this with
+    {
+        ExecutablePath = string.IsNullOrWhiteSpace(this.ExecutablePath) ? null : this.ExecutablePath.Trim(),
+        Model = string.IsNullOrWhiteSpace(this.Model) ? DefaultModel : this.Model.Trim(),
+        TimeoutSeconds = Math.Clamp(this.TimeoutSeconds, MinTimeoutSeconds, MaxTimeoutSeconds),
+        AvailabilityTimeoutSeconds = Math.Clamp(
+            this.AvailabilityTimeoutSeconds,
+            MinAvailabilityTimeoutSeconds,
+            MaxAvailabilityTimeoutSeconds),
     };
 }
 
@@ -304,9 +379,18 @@ public sealed record NutLensSettings
     /// </summary>
     public bool KeepTemporaryData { get; init; }
 
+    /// <summary>解析に使うエンジン。既定は Claude Code（ADR-0043 決定 1）。</summary>
+    public AnalysisProvider AnalysisProvider { get; init; } = AnalysisProvider.Claude;
+
     public CaptureSettings Capture { get; init; } = new();
 
     public ClaudeSettings Claude { get; init; } = new();
+
+    /// <summary>
+    /// Antigravity CLI の設定（ADR-0043）。
+    /// 既存の項目の意味は変わらないため <see cref="CurrentVersion"/> は上げていない。
+    /// </summary>
+    public AntigravitySettings Antigravity { get; init; } = new();
 
     public WhisperSettings Whisper { get; init; } = new();
 
@@ -364,13 +448,19 @@ public sealed record NutLensSettings
         // ここで受け止めないと、落ちるのは設定を読んだ瞬間（＝アプリの起動時）になる。
         CaptureSettings capture = this.Capture ?? new CaptureSettings();
         ClaudeSettings claude = this.Claude ?? new ClaudeSettings();
+        AntigravitySettings antigravity = this.Antigravity ?? new AntigravitySettings();
+        AnalysisProvider provider = Enum.IsDefined(this.AnalysisProvider)
+            ? this.AnalysisProvider
+            : AnalysisProvider.Claude;
 
         return this with
         {
             Version = CurrentVersion,
             UiLanguage = string.IsNullOrWhiteSpace(this.UiLanguage) ? "ja" : this.UiLanguage,
+            AnalysisProvider = provider,
             Capture = capture.Normalize(),
             Claude = claude.Normalize(),
+            Antigravity = antigravity.Normalize(),
             Whisper = this.Whisper ?? new WhisperSettings(),
             Ocr = this.Ocr ?? new OcrSettings(),
             WebDetection = (this.WebDetection ?? new WebDetectionSettings()).Normalize(),

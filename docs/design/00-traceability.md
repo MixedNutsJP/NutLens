@@ -1,6 +1,6 @@
 # 要件トレーサビリティ表
 
-- 最終更新：2026-11-14（段階 5 実装時点）
+- 最終更新：2026-12-22（ADR-0043：Antigravity CLI 切り替え対応を反映）
 - 出典：`implementation-prompt.md`
 - **要件の実現箇所が変わったら、コードと同じ作業の中でこの表を更新する**（`CLAUDE.md`）
 
@@ -62,7 +62,7 @@
 | F-21 | テンプレートからプロンプトを自動生成（外部ファイル） | 03 §5 / ADR-0014 | `PromptComposer` / `analyzer/prompt-template.md` | `PromptComposerTests`（11 件） | 2 | ✅ |
 | F-22 | 送る前に確認・編集できる | 03 §9.1 | `PromptReviewViewModel` `PromptReviewWindow` | `AnalysisServiceTests`（編集後の内容が送られること） | 2 | 🔨（**画面は未目視**） |
 | F-23 | `analyzer/` をセッションフォルダへコピーして作業ディレクトリにする | 03 §8 / ADR-0014 | `AnalyzerTemplateDeployer` | 実機（CaptureProbe --analyze） | 2 | ✅ |
-| F-24 | `--output-format json` と `--json-schema` で結果を受けてパース | 03 §6 / ADR-0006 / ADR-0012 / **ADR-0038** | `ClaudeCliAnalysisEngine` `AnalysisResultParser` | `AnalysisResultParserTests`（14 件）＋`AnalysisServiceTests`（**プロンプトが引数に載らない**）＋実機 | 2 | ✅ |
+| F-24 | `--output-format json` と `--json-schema` で結果を受けてパース（Antigravity は `stream-json` + `--json-schema`） | 03 §6 / §6.6 / ADR-0006 / ADR-0012 / **ADR-0038** / **ADR-0043** | `ClaudeCliAnalysisEngine` `AntigravityCliAnalysisEngine` `RoutingAnalysisEngine` `AnalysisResultParser` | `AnalysisResultParserTests`＋`AnalysisServiceTests`＋`AntigravityEngineTests`＋実機 | 2 / 追加 | ✅ |
 | F-25 | 進捗表示とキャンセル（プロセス終了） | 03 §6.4 / §9.2 | `ClaudeCliAnalysisEngine` `AnalysisProgressWindow` | `AnalysisServiceTests`（キャンセルの伝搬） | 2 | 🔨（**画面は未目視**） |
 | F-26 | 結果画面（第一候補・他候補・確信度・根拠・未確認点・参考 URL／クリックで開く） | 03 §9.3 | `ResultViewModel` `ResultWindow` `ResultMarkdownWriter` | 実機（Markdown 出力を確認） | 2 | 🔨（**画面は未目視**） |
 | F-27 | 追加情報を付けて `--resume <session_id>` で再調査 | ADR-0007 / 03 §6.1 | `ClaudeCliAnalysisEngine` `ResultViewModel` | `ClaudeInvocationArgumentTests`＋実機 | 2 | ✅ |
@@ -110,7 +110,7 @@
 | D-05 | 環境依存の値を固定で書かない／初期値は自動探索 | 01 §9.1 / 07 §2 / **07 §11** / ADR-0033 | 2・5 | ✅（`claude` のパス・モデルのパス・**保存先**・ホットキーすべて設定可。**保存先は段階 5 まで固定で書いていた**＝ADR-0033 で直した。配布の値は `build/Distribution.props` 1 箇所） |
 | D-06 | ライセンスを確認し `THIRD_PARTY_NOTICES.md` にまとめる／「このアプリについて」から見られる | 07 §1 / `THIRD_PARTY_NOTICES.md` / `AboutViewModel` | 4 の後 | ✅（配布物に含む依存は 7 つ（Velopack を追加）、**すべて MIT**。採らなかったものと理由も併記。**画面は未目視**） |
 | D-07 | 利用枠・送信内容を初回セットアップと README に明記 | 07 §6 / `README.md` / `SetupWindow` / `AboutWindow` | 5 | 🔨（README・セットアップ画面・このアプリについて の 3 箇所に記載。**画面は未目視**） |
-| D-08 | 外部送信は Claude Code と（任意の）Web Detection だけ。テレメトリなし | 01 §1.2 / 05 §5.2 | 全段階 | ✅（通信するのは `NutLens.Analysis` の 2 クラスだけ。端点は定数で、設定では変えられない） |
+| D-08 | 外部送信は選択した解析エンジン（Claude Code または Antigravity CLI）と（任意の）Web Detection だけ。テレメトリなし | 01 §1.2 / 05 §5.2 / **ADR-0043** | 全段階 | ✅（通信・起動は `NutLens.Analysis` に隔離） |
 | D-09 | UI は日本語が既定、文字列をリソースに分離 | 02 §11.3 | 1 | ✅（XAML に日本語を直接書いていない。`Strings.resx` のみ） |
 | D-10 | ~~SignPath Foundation 申請を前提に~~署名を差し込める構成／`CODE_SIGNING_POLICY.md` | 07 §7 / **ADR-0032** | 5 | ✅（**要件からの意図的な逸脱。2026-11-14 に利用者の承認を得た。** SignPath 前提をやめ、署名の有無も未定。空の段と `CODE_SIGNING_POLICY.md` はある） |
 | D-11 | 規約に従うこと・画面キャプチャだけであることを README に | `README.md` の冒頭と「免責事項」 | 4 の後 | ✅ |

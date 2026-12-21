@@ -17,9 +17,11 @@ public sealed class AnalyzerTemplateDeployer : IAnalyzerTemplateDeployer
 {
     public const string DirectoryName = "analyzer";
     public const string ClaudeMarkdownName = "CLAUDE.md";
+    public const string GeminiMarkdownName = "GEMINI.md";
     public const string PromptTemplateName = "prompt-template.md";
     public const string SchemaRelativePath = "schema/result.schema.json";
     public const string SkillRelativePath = ".claude/skills/identify-movie/SKILL.md";
+    public const string AntigravitySkillRelativePath = ".agents/skills/identify-movie/SKILL.md";
 
     /// <summary>
     /// 配信先の調査（F-29 / ADR-0040）。<b>必須にしない。</b>
@@ -73,6 +75,16 @@ public sealed class AnalyzerTemplateDeployer : IAnalyzerTemplateDeployer
         try
         {
             CopyDirectory(source, layout.Root);
+
+            // 利用者が編集用の %LOCALAPPDATA%\NutLens\analyzer\ を使っている場合、
+            // 更新で追加された Antigravity 用のルール・スキルが無いことがある（ADR-0043 決定 6）。
+            // 無ければ同梱版から補完し、既存カスタマイズを壊さずに Antigravity も動くようにする。
+            string bundled = Path.Combine(this.installedRoot, DirectoryName);
+            if (!string.Equals(source, bundled, StringComparison.OrdinalIgnoreCase) && Directory.Exists(bundled))
+            {
+                CopyIfMissing(bundled, layout.Root, GeminiMarkdownName);
+                CopyIfMissing(bundled, layout.Root, ToNativePath(AntigravitySkillRelativePath));
+            }
         }
         catch (IOException exception)
         {
@@ -136,6 +148,29 @@ public sealed class AnalyzerTemplateDeployer : IAnalyzerTemplateDeployer
         {
             CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }
+    }
+
+    private static void CopyIfMissing(string bundledRoot, string destinationRoot, string relativePath)
+    {
+        string destination = Path.Combine(destinationRoot, relativePath);
+        if (File.Exists(destination))
+        {
+            return;
+        }
+
+        string source = Path.Combine(bundledRoot, relativePath);
+        if (!File.Exists(source))
+        {
+            return;
+        }
+
+        string? directory = Path.GetDirectoryName(destination);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.Copy(source, destination, overwrite: false);
     }
 
     private static string ToNativePath(string relative) =>

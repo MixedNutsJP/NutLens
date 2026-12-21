@@ -66,7 +66,13 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
     {
         ArgumentNullException.ThrowIfNull(layout);
 
-        PromptReviewViewModel reviewModel = new(this.analysisService, this.notifier, layout);
+        NutLensSettings settings = this.settingsStore.Load();
+
+        PromptReviewViewModel reviewModel = new(
+            this.analysisService,
+            this.notifier,
+            layout,
+            settings.AnalysisProvider);
         PromptReviewWindow review = new(reviewModel) { Owner = owner };
 
         if (review.ShowDialog() != true || reviewModel.Analyzer is not AnalyzerFiles analyzer)
@@ -74,8 +80,11 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
             return;
         }
 
+        // プロンプト確認中に設定が変わることは無いが、送信時点の最新設定を読み直す。
+        settings = this.settingsStore.Load();
+
         AnalysisOutcome? outcome = await this
-            .RunClaudeAsync(layout, analyzer, reviewModel.Prompt, owner)
+            .RunAnalysisAsync(layout, analyzer, reviewModel.Prompt, settings, owner)
             .ConfigureAwait(true);
 
         if (outcome is null)
@@ -99,7 +108,8 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
             layout,
             analyzer,
             outcome,
-            reviewModel.SourceUrl);
+            reviewModel.SourceUrl,
+            settings.AnalysisProvider);
 
         ResultWindow result = new(resultModel) { Owner = owner };
         result.ShowDialog();
@@ -129,11 +139,12 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
         }
     }
 
-    /// <summary>解析中の窓を出しつつ claude を走らせる。キャンセルできる（F-25）。</summary>
-    private async Task<AnalysisOutcome?> RunClaudeAsync(
+    /// <summary>解析中の窓を出しつつ選択中の解析エンジンを走らせる。キャンセルできる（F-25）。</summary>
+    private async Task<AnalysisOutcome?> RunAnalysisAsync(
         SessionLayout layout,
         AnalyzerFiles analyzer,
         string prompt,
+        NutLensSettings settings,
         Window owner)
     {
         using CancellationTokenSource cts = new();
@@ -144,8 +155,14 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
 
         try
         {
-            ClaudeSettings claude = this.settingsStore.Load().Claude;
-            AnalysisRequest request = new(layout, analyzer, prompt, claude, Resume: false);
+            AnalysisRequest request = new(
+                layout,
+                analyzer,
+                prompt,
+                settings.Claude,
+                Resume: false,
+                Provider: settings.AnalysisProvider,
+                Antigravity: settings.Antigravity);
 
             return await this.analysisService
                 .AnalyzeAsync(request, progress: null, cts.Token)
@@ -154,6 +171,8 @@ public sealed class AnalysisWorkflow : IAnalysisWorkflow
         catch (Exception exception) when (exception is OperationCanceledException
             or ClaudeNotFoundException
             or ClaudeExecutionException
+            or AntigravityNotFoundException
+            or AntigravityExecutionException
             or AnalyzerTemplateException)
         {
             // 文言への変換はここに書かない。1 箇所に集めてある（ADR-0026）。

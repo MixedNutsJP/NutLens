@@ -346,9 +346,14 @@ public partial class App : Application
         // --- 取り仕切り役 ---
         services.AddSingleton<ICaptureSessionService, CaptureSessionService>();
 
-        // --- 解析（段階 2。外部プロセスを起動するのは NutLens.Analysis だけ。ADR-0011） ---
+        // --- 解析（段階 2 / ADR-0043。外部プロセスを起動するのは NutLens.Analysis だけ。ADR-0011） ---
         services.AddSingleton<IClaudeCliLocator, ClaudeCliLocator>();
-        services.AddSingleton<IAnalysisEngine, ClaudeCliAnalysisEngine>();
+        services.AddSingleton<IAntigravityCliLocator, AntigravityCliLocator>();
+        services.AddSingleton<ClaudeCliAnalysisEngine>();
+        services.AddSingleton<AntigravityCliAnalysisEngine>();
+        services.AddSingleton<IAnalysisEngine>(provider => new RoutingAnalysisEngine(
+            provider.GetRequiredService<ClaudeCliAnalysisEngine>(),
+            provider.GetRequiredService<AntigravityCliAnalysisEngine>()));
         services.AddSingleton<IAnalysisResultParser, AnalysisResultParser>();
         services.AddSingleton<IFrameFileLister, FileSystemFrameLister>();
         services.AddSingleton<IClaudeTranscriptLocator, ClaudeTranscriptLocator>();
@@ -373,9 +378,10 @@ public partial class App : Application
         services.AddSingleton<IHotkeyService, HotkeyService>();
         services.AddSingleton<ITrayIconService, TrayIconService>();
 
-        // --- 配布（段階 5。ADR-0027〜0031） ---
-        // claude -p のお試しは解析の経路と分けてある（ADR-0029 影響）。
+        // --- 配布（段階 5。ADR-0027〜0031 / ADR-0043） ---
+        // 疎通確認は解析の経路と分けてある（ADR-0029 影響）。
         services.AddSingleton<IClaudeProbe, ClaudeUsabilityProbe>();
+        services.AddSingleton<IAntigravityProbe, AntigravityUsabilityProbe>();
         services.AddSingleton<ISetupChecker, SetupChecker>();
         // モデルのダウンロードも、外へ出る経路なので NutLens.Analysis（ADR-0011）。
         services.AddSingleton<IModelDownloader, WhisperModelDownloader>();

@@ -147,13 +147,21 @@ internal static class Program
             return HashProbe.Run(args[hashIndex + 1], crop);
         }
 
-        // 段階 2 の通し確認：既にある frames/ を使って claude -p まで走らせる。
+        // 段階 2 の通し確認：既にある frames/ を使って解析エンジンまで走らせる。
         int analyzeIndex = Array.IndexOf(args, "--analyze");
         if (analyzeIndex >= 0 && analyzeIndex + 1 < args.Length)
         {
             int maxTurns = (int)ParseDouble(numeric, 0, 8);
             bool alsoResume = Array.IndexOf(args, "--resume") >= 0;
-            return AnalyzeProbe.RunAsync(args[analyzeIndex + 1], maxTurns, alsoResume)
+            int providerIndex = Array.IndexOf(args, "--provider");
+            AnalysisProvider provider = providerIndex >= 0
+                && providerIndex + 1 < args.Length
+                && string.Equals(args[providerIndex + 1], "antigravity", StringComparison.OrdinalIgnoreCase)
+                    ? AnalysisProvider.Antigravity
+                    : AnalysisProvider.Claude;
+            int modelIndex = Array.IndexOf(args, "--model");
+            string? model = modelIndex >= 0 && modelIndex + 1 < args.Length ? args[modelIndex + 1] : null;
+            return AnalyzeProbe.RunAsync(args[analyzeIndex + 1], maxTurns, alsoResume, provider, model)
                 .GetAwaiter()
                 .GetResult();
         }

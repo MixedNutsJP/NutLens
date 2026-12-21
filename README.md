@@ -24,7 +24,7 @@ and hands it to **your own Claude Code** to investigate.
 | 項目 / Item | 内容 / Detail |
 |---|---|
 | OS | Windows 10 バージョン 2004（19041）以降 / Windows 10 version 2004 (19041) or later |
-| [Claude Code](https://docs.claude.com/en/docs/claude-code) | **必須。** 利用者自身がインストールし、ログインしておく。解析は**利用者の利用枠**を使います / **Required.** Installed and logged in by you; analysis uses **your own plan** |
+| [Claude Code](https://docs.claude.com/en/docs/claude-code) または [Antigravity CLI (`agy`)](https://antigravity.google/docs/install) | **いずれか必須。** 利用者自身がインストールし、ログインしておく（設定画面で切り替え可能。既定は Claude Code）。解析は**利用者の利用枠**を使います / **One required.** Installed and logged in by you (switchable in Settings; defaults to Claude Code); analysis uses **your own plan** |
 | Whisper のモデル | 文字起こしに使う。**同梱しません。** 初回セットアップでダウンロードします / For transcription. **Not bundled**; downloaded at first run |
 | 日本語の OCR 言語パック | テロップの読み取りに使う。無くても解析は続きます / For reading captions. Analysis continues without it |
 
@@ -183,7 +183,7 @@ It asks Claude Code which **official** services currently carry that title.
 
 | 相手 / Party | 向き / Direction | 内容 / What |
 |---|---|---|
-| **Claude Code**（必須 / required） | **送信 / out** | フレーム画像・文字起こし・OCR・メモ / Frames, transcript, OCR, notes |
+| **Claude Code / Antigravity CLI**（選択した側・必須 / selected engine, required） | **送信 / out** | フレーム画像・文字起こし・OCR・メモ / Frames, transcript, OCR, notes |
 | **Google Cloud Vision**（任意・**既定オフ** / optional, **off by default**） | **送信 / out** | 選んだフレーム（最大 3 枚） / The selected frames |
 | GitHub Releases | 受信 / in | 更新の確認。**切れます** / Update check. **Can be turned off** |
 | Hugging Face | 受信 / in | Whisper のモデル（落とすと決めたときだけ） / The Whisper model, only when you ask for it |
@@ -191,16 +191,13 @@ It asks Claude Code which **official** services currently carry that title.
 **アプリ独自の送信（テレメトリ）はありません。**
 **There is no telemetry.**
 
-### Claude Code 側に残るもの / What stays on the Claude Code side
+### Claude Code / Antigravity 側に残るもの / What stays on the CLI side
 
-**Claude Code は自身の会話履歴を利用者の PC に保存します。読み取らせた画像も base64 で残ります。**
-NutLens からは削除しません（他の会話を巻き込むため）。結果画面に履歴ファイルの場所を表示するので、
-消す場合はそのファイルを削除するか、`claude purge <セッションフォルダ>` を使ってください。
+**Claude Code や Antigravity CLI は自身の会話履歴を利用者の PC に保存します（Claude Code では読み取らせた画像も base64 で残ります）。**
+NutLens からは削除しません（他の会話を巻き込むため）。Claude Code の場合は結果画面に履歴ファイルの場所を表示するので、
+消す場合はそのファイルを削除するか、`claude purge <セッションフォルダ>` を使ってください。Antigravity CLI の場合は `agy conversations` で履歴の確認・整理ができます。
 
-**Claude Code keeps its own conversation log on your PC, and the images it was asked to read
-remain there as base64.** NutLens does not delete it (that would affect your other
-conversations). The result window shows where the file is; delete it yourself, or use
-`claude purge <session folder>`.
+**Claude Code and Antigravity CLI keep their own conversation logs on your PC (Claude Code stores the read images as base64).** NutLens does not delete them (that would affect your other conversations). For Claude Code, the result window shows where the file is (or use `claude purge <session folder>`); for Antigravity CLI, manage or clean conversations with `agy conversations`.
 
 ## Web Detection（上級者向け・任意） / Web Detection (advanced, optional)
 
@@ -255,8 +252,13 @@ pages with matching images to Claude Code as reference material.
 | `capture.maxFrames` | 20 | 保存する最大枚数 / Maximum frames kept |
 | `capture.longEdgePixels` | 1280 | 縮小後の長辺（px） / Long edge after downscaling |
 | `capture.recordAudio` | true | システム音声を録る / Record system audio |
+| `analysisProvider` | `Claude` | 解析エンジン（`Claude` / `Antigravity`） / Analysis engine |
 | `claude.executablePath` | 自動 / auto | `claude` の場所 / Where `claude` is |
-| `claude.maxTurns` | 30 | 解析の最大ターン数 / Maximum turns |
+| `claude.maxTurns` | 30 | Claude 解析の最大ターン数 / Maximum turns for Claude |
+| `antigravity.executablePath` | 自動 / auto | `agy` の場所 / Where `agy` is |
+| `antigravity.model` | `gemini-4-neon-high` | Antigravity で使うモデル名 / Model slug for Antigravity |
+| `antigravity.timeoutSeconds` | 300 | Antigravity 解析のタイムアウト（秒） / Timeout for Antigravity analysis |
+| `antigravity.availabilityTimeoutSeconds` | 180 | Antigravity 配信先調査のタイムアウト（秒） / Timeout for availability lookup |
 | `hotkey.gesture` | `Ctrl+Shift+F9` | 撮影の開始・停止 / Start and stop capture |
 | `webDetection.enabled` | **false** | Web Detection（上記） / Web Detection (see above) |
 | `keepTemporaryData` | **false** | デバッグ用。**一時データを消さなくなります** / Debug only. **Stops the temporary data from being deleted** |

@@ -293,8 +293,10 @@ public sealed class ResultViewModel : ObservableObject
     private readonly SessionLayout layout;
     private readonly AnalyzerFiles analyzer;
     private readonly string? sourceUrl;
+    private readonly AnalysisProvider provider;
 
     private AnalysisOutcome outcome;
+    private string? conversationId;
     private string? additionalInformation;
     private string? statusMessage;
     private bool busy;
@@ -311,7 +313,8 @@ public sealed class ResultViewModel : ObservableObject
         SessionLayout layout,
         AnalyzerFiles analyzer,
         AnalysisOutcome outcome,
-        string? sourceUrl)
+        string? sourceUrl,
+        AnalysisProvider provider = AnalysisProvider.Claude)
     {
         ArgumentNullException.ThrowIfNull(analysisService);
         ArgumentNullException.ThrowIfNull(availabilityService);
@@ -337,6 +340,8 @@ public sealed class ResultViewModel : ObservableObject
         this.analyzer = analyzer;
         this.outcome = outcome;
         this.sourceUrl = sourceUrl;
+        this.provider = provider;
+        this.conversationId = outcome.RunInfo.ConversationId;
 
         this.Candidates = [];
         this.ObservedFeatures = [];
@@ -350,7 +355,9 @@ public sealed class ResultViewModel : ObservableObject
         this.OpenTranscriptFolderCommand = new RelayCommand(this.OpenTranscriptFolder, () => this.TranscriptPath is not null);
         this.ReinvestigateCommand = new AsyncRelayCommand(this.ReinvestigateAsync, () => this.CanReinvestigate);
 
-        this.TranscriptPath = this.transcriptLocator.TryFind(this.layout.Id);
+        this.TranscriptPath = this.provider == AnalysisProvider.Claude
+            ? this.transcriptLocator.TryFind(this.layout.Id)
+            : null;
 
         // 5.6：「Web Detection を使用（n 枚送信）」。失敗したときもその旨を出す。
         // 画面から画面へ引き回さず、一時フォルダの web_detection.json を読む（ADR-0022 決定 4）。
@@ -384,6 +391,12 @@ public sealed class ResultViewModel : ObservableObject
     public string? TranscriptPath { get; private set; }
 
     public bool HasTranscript => this.TranscriptPath is not null;
+
+    /// <summary>Antigravity CLI で実行したか。データ案内の文面を切り替える（ADR-0043 決定 7）。</summary>
+    public bool IsAntigravity => this.provider == AnalysisProvider.Antigravity;
+
+    /// <summary>Claude Code で実行したが履歴ファイルが見つからなかったか。</summary>
+    public bool ShowClaudeTranscriptNotFound => !this.IsAntigravity && !this.HasTranscript;
 
     /// <summary>Web Detection を使ったか（5.6）。使っていなければ null。</summary>
     public string? WebDetectionNotice { get; }
@@ -464,6 +477,10 @@ public sealed class ResultViewModel : ObservableObject
     private void Apply(AnalysisOutcome value)
     {
         this.outcome = value;
+        if (!string.IsNullOrWhiteSpace(value.RunInfo.ConversationId))
+        {
+            this.conversationId = value.RunInfo.ConversationId;
+        }
 
         this.Candidates.Clear();
         this.ObservedFeatures.Clear();
@@ -485,7 +502,9 @@ public sealed class ResultViewModel : ObservableObject
             AddRange(this.SearchQueries, result.SearchQueriesUsed);
         }
 
-        this.TranscriptPath = this.transcriptLocator.TryFind(this.layout.Id);
+        this.TranscriptPath = this.provider == AnalysisProvider.Claude
+            ? this.transcriptLocator.TryFind(this.layout.Id)
+            : null;
 
         this.RaisePropertyChanged(nameof(this.Succeeded));
         this.RaisePropertyChanged(nameof(this.Failed));
@@ -496,6 +515,7 @@ public sealed class ResultViewModel : ObservableObject
         this.RaisePropertyChanged(nameof(this.RunInfoText));
         this.RaisePropertyChanged(nameof(this.TranscriptPath));
         this.RaisePropertyChanged(nameof(this.HasTranscript));
+        this.RaisePropertyChanged(nameof(this.ShowClaudeTranscriptNotFound));
         this.RaisePropertyChanged(nameof(this.CanReinvestigate));
         this.CopyTranscriptPathCommand.RaiseCanExecuteChanged();
         this.OpenTranscriptFolderCommand.RaiseCanExecuteChanged();
@@ -521,15 +541,18 @@ public sealed class ResultViewModel : ObservableObject
 
         try
         {
-            ClaudeSettings claude = this.settingsStore.Load().Claude;
+            NutLensSettings settings = this.settingsStore.Load();
 
-            // 再調査は追加情報だけを送る。会話は --resume で引き継がれる（ADR-0007）。
+            // 再調査は初回と同じ解析エンジンで会話を引き継ぐ（ADR-0007 / ADR-0043 決定 4）。
             AnalysisRequest request = new(
                 this.layout,
                 this.analyzer,
                 BuildResumePrompt(this.AdditionalInformation),
-                claude,
-                Resume: true);
+                settings.Claude,
+                Resume: true,
+                Provider: this.provider,
+                Antigravity: settings.Antigravity,
+                ConversationId: this.conversationId);
 
             AnalysisOutcome result = await this.analysisService
                 .AnalyzeAsync(request, progress: null, CancellationToken.None)
@@ -583,8 +606,10 @@ public sealed class ResultViewModel : ObservableObject
         try
         {
             NutLensSettings settings = this.settingsStore.Load();
+            AntigravitySettings antigravity = settings.Antigravity.Normalize();
             string schemaJson = File.ReadAllText(this.analyzer.AvailabilitySchemaPath!);
             string template = File.ReadAllText(this.analyzer.AvailabilityPromptPath!);
+            bool isAntigravity = this.provider == AnalysisProvider.Antigravity;
 
             AvailabilityRequest request = new(
                 this.layout.Id,
@@ -595,8 +620,14 @@ public sealed class ResultViewModel : ObservableObject
                 schemaJson,
                 template,
                 settings.Availability.MaxTurns,
-                this.layout.ClaudeLogFile,
-                settings.Claude.ExecutablePath);
+                this.layout.LogFileFor(this.provider),
+                isAntigravity ? antigravity.ExecutablePath : settings.Claude.ExecutablePath,
+                Provider: this.provider,
+                SchemaFilePath: this.analyzer.AvailabilitySchemaPath,
+                Model: isAntigravity ? antigravity.Model : null,
+                Timeout: isAntigravity ? antigravity.AvailabilityTimeout : null,
+                ConversationId: this.conversationId,
+                SettingsFilePath: isAntigravity ? this.layout.AntigravitySettingsFile : null);
 
             AvailabilityOutcome outcome = await this.availabilityService
                 .LookUpAsync(request, CancellationToken.None)

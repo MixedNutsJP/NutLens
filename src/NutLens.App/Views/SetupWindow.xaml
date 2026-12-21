@@ -47,6 +47,14 @@
                              HorizontalScrollBarVisibility="Disabled" />
                 </Border>
 
+                <!-- ADR-0043：初回セットアップで解析エンジン（Claude Code / Antigravity CLI）を選べるようにする -->
+                <TextBlock Text="{x:Static res:Strings.SetupProviderHeader}" Style="{StaticResource SectionHeader}" />
+                <ComboBox ItemsSource="{Binding AnalysisProviders}"
+                          SelectedItem="{Binding SelectedProviderChoice}"
+                          DisplayMemberPath="Label"
+                          HorizontalAlignment="Left"
+                          MinWidth="320" />
+
                 <!-- D-03：足りないものを確認して案内する -->
                 <TextBlock Text="{x:Static res:Strings.SetupChecksHeader}" Style="{StaticResource SectionHeader}" />
                 <ItemsControl ItemsSource="{Binding Checks}">
@@ -86,7 +94,7 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <Button Content="{x:Static res:Strings.SetupOpenClaudeDocs}" Click="OnOpenClaudeDocsClick" />
+                    <Button Content="{Binding OpenEngineDocsLabel}" Click="OnOpenClaudeDocsClick" />
                     <Button Content="{x:Static res:Strings.SetupOpenLanguageSettings}" Click="OnOpenLanguageSettingsClick" />
                 </StackPanel>
 

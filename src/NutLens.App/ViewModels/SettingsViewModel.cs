@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using NutLens.App.Mvvm;
@@ -10,6 +11,16 @@ using NutLens.Core.Sessions;
 using NutLens.Core.Settings;
 
 namespace NutLens.App.ViewModels;
+
+/// <summary>設定画面・初回セットアップ画面で選ぶ解析エンジンの 1 項目（ADR-0043）。</summary>
+public sealed record AnalysisProviderChoice(AnalysisProvider Provider, string Label)
+{
+    public static IReadOnlyList<AnalysisProviderChoice> CreateAll() =>
+    [
+        new(AnalysisProvider.Claude, Strings.AnalysisProviderClaude),
+        new(AnalysisProvider.Antigravity, Strings.AnalysisProviderAntigravity),
+    ];
+}
 
 /// <summary>
 /// 設定画面（詳細設計 06 §6）。
@@ -42,8 +53,14 @@ public sealed class SettingsViewModel : ObservableObject
     private bool captureCursor;
     private bool recordAudio;
 
+    private AnalysisProvider analysisProvider;
+    private AnalysisProviderChoice selectedProviderChoice;
     private string? claudePath;
     private int maxTurns;
+    private string? antigravityPath;
+    private string antigravityModel = AntigravitySettings.DefaultModel;
+    private int antigravityTimeoutSeconds = AntigravitySettings.DefaultTimeoutSeconds;
+    private int antigravityAvailabilityTimeoutSeconds = AntigravitySettings.DefaultAvailabilityTimeoutSeconds;
     private string? availabilityRegion;
     private int availabilityMaxTurns;
     private bool whisperEnabled;
@@ -81,6 +98,9 @@ public sealed class SettingsViewModel : ObservableObject
         this.updates = updates;
         this.WebDetection = webDetection;
         this.History = history;
+        this.AnalysisProviders = AnalysisProviderChoice.CreateAll();
+        this.selectedProviderChoice = this.AnalysisProviders[0];
+        this.AntigravityModelSuggestions = AntigravitySettings.SuggestedModels;
 
         this.SaveCommand = new RelayCommand(this.Save);
         this.ChangeDataRootCommand = new RelayCommand(this.ChangeDataRoot);
@@ -313,6 +333,28 @@ public sealed class SettingsViewModel : ObservableObject
         set => this.SetProperty(ref this.recordAudio, value);
     }
 
+    public IReadOnlyList<AnalysisProviderChoice> AnalysisProviders { get; }
+
+    public IReadOnlyList<string> AntigravityModelSuggestions { get; }
+
+    public AnalysisProviderChoice SelectedProviderChoice
+    {
+        get => this.selectedProviderChoice;
+        set
+        {
+            if (value is not null && this.SetProperty(ref this.selectedProviderChoice, value))
+            {
+                this.analysisProvider = value.Provider;
+                this.RaisePropertyChanged(nameof(this.IsClaudeSelected));
+                this.RaisePropertyChanged(nameof(this.IsAntigravitySelected));
+            }
+        }
+    }
+
+    public bool IsClaudeSelected => this.analysisProvider == AnalysisProvider.Claude;
+
+    public bool IsAntigravitySelected => this.analysisProvider == AnalysisProvider.Antigravity;
+
     public string? ClaudePath
     {
         get => this.claudePath;
@@ -323,6 +365,30 @@ public sealed class SettingsViewModel : ObservableObject
     {
         get => this.maxTurns;
         set => this.SetProperty(ref this.maxTurns, value);
+    }
+
+    public string? AntigravityPath
+    {
+        get => this.antigravityPath;
+        set => this.SetProperty(ref this.antigravityPath, value);
+    }
+
+    public string AntigravityModel
+    {
+        get => this.antigravityModel;
+        set => this.SetProperty(ref this.antigravityModel, value);
+    }
+
+    public int AntigravityTimeoutSeconds
+    {
+        get => this.antigravityTimeoutSeconds;
+        set => this.SetProperty(ref this.antigravityTimeoutSeconds, value);
+    }
+
+    public int AntigravityAvailabilityTimeoutSeconds
+    {
+        get => this.antigravityAvailabilityTimeoutSeconds;
+        set => this.SetProperty(ref this.antigravityAvailabilityTimeoutSeconds, value);
     }
 
     public bool WhisperEnabled
@@ -412,8 +478,14 @@ public sealed class SettingsViewModel : ObservableObject
         this.captureCursor = settings.Capture.CaptureCursor;
         this.recordAudio = settings.Capture.RecordAudio;
 
+        this.analysisProvider = settings.AnalysisProvider;
+        this.selectedProviderChoice = FindProviderChoice(this.AnalysisProviders, settings.AnalysisProvider);
         this.claudePath = settings.Claude.ExecutablePath;
         this.maxTurns = settings.Claude.MaxTurns;
+        this.antigravityPath = settings.Antigravity.ExecutablePath;
+        this.antigravityModel = settings.Antigravity.Model;
+        this.antigravityTimeoutSeconds = settings.Antigravity.TimeoutSeconds;
+        this.antigravityAvailabilityTimeoutSeconds = settings.Antigravity.AvailabilityTimeoutSeconds;
         this.availabilityRegion = settings.Availability.Region;
         this.availabilityMaxTurns = settings.Availability.MaxTurns;
 
@@ -471,6 +543,7 @@ public sealed class SettingsViewModel : ObservableObject
 
         this.store.Save(current with
         {
+            AnalysisProvider = this.analysisProvider,
             KeepTemporaryData = this.keepTemporaryData,
             Capture = current.Capture with
             {
@@ -487,6 +560,15 @@ public sealed class SettingsViewModel : ObservableObject
             {
                 ExecutablePath = Blank(this.claudePath),
                 MaxTurns = this.maxTurns,
+            },
+            Antigravity = current.Antigravity with
+            {
+                ExecutablePath = Blank(this.antigravityPath),
+                Model = string.IsNullOrWhiteSpace(this.antigravityModel)
+                    ? AntigravitySettings.DefaultModel
+                    : this.antigravityModel.Trim(),
+                TimeoutSeconds = this.antigravityTimeoutSeconds,
+                AvailabilityTimeoutSeconds = this.antigravityAvailabilityTimeoutSeconds,
             },
             Availability = current.Availability with
             {
@@ -521,6 +603,21 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>空欄は null にする。「自動で探す」と「空文字のパス」を区別するため（D-05）。</summary>
     private static string? Blank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static AnalysisProviderChoice FindProviderChoice(
+        IReadOnlyList<AnalysisProviderChoice> choices,
+        AnalysisProvider provider)
+    {
+        foreach (AnalysisProviderChoice choice in choices)
+        {
+            if (choice.Provider == provider)
+            {
+                return choice;
+            }
+        }
+
+        return choices[0];
+    }
 
     /// <summary>
     /// 「今すぐ確認」（ADR-0041 決定 3）。

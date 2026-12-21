@@ -32,6 +32,9 @@ public sealed class ExceptionMessageMapper : IExceptionDescriber
                 string.Join(Environment.NewLine, notFound.SearchedPaths)),
 
             ClaudeExecutionException => Strings.ErrorClaudeExecution,
+            AntigravityNotFoundException agyNotFound => Strings.ErrorAntigravityNotFoundFormat(
+                string.Join(Environment.NewLine, agyNotFound.SearchedPaths)),
+            AntigravityExecutionException => Strings.ErrorAntigravityExecution,
             AnalyzerTemplateException => Strings.ErrorAnalyzerTemplate,
 
             // 退避先を出す。壊れたファイルは消していないので、利用者が中身を確かめられる。

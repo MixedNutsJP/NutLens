@@ -249,7 +249,7 @@
     <value>解析しています… 経過 {0:0} 秒</value>
   </data>
   <data name="AnalysisRunningHint" xml:space="preserve">
-    <value>Claude Code がフレームを読み、Web を検索しています。数分かかることがあります。</value>
+    <value>選択した解析エンジン（Claude Code / Antigravity）がフレームを読み、Web を検索しています。数分かかることがあります。</value>
   </data>
   <data name="AnalysisCancelled" xml:space="preserve">
     <value>解析を中止しました。</value>
@@ -298,7 +298,7 @@
     <value>不明</value>
   </data>
   <data name="ResultRawOutput" xml:space="preserve">
-    <value>Claude Code の生の出力</value>
+    <value>解析エンジンの生の出力</value>
   </data>
   <data name="ResultSaveMarkdown" xml:space="preserve">
     <value>Markdown で保存</value>
@@ -368,9 +368,9 @@
     <value>ご利用にあたって</value>
   </data>
   <data name="AboutUsageNotice" xml:space="preserve">
-    <value>・解析には、利用者ご自身の Claude Code と、その利用枠を使います。撮影したフレーム画像・文字起こし・OCR の結果・入力したメモが Claude Code に渡ります。
+    <value>・解析には、利用者ご自身の Claude Code または Antigravity CLI（agy）と、その利用枠を使います（設定画面で切り替えられます）。撮影したフレーム画像・文字起こし・OCR の結果・入力したメモが選択したエンジンに渡ります。
 
-・Claude Code は自身の会話履歴を利用者の PC に保存します。読み取らせた画像も残ります。NutLens からは削除しません（他の会話を巻き込むため）。場所は結果画面に表示します。
+・Claude Code や Antigravity CLI は自身の会話履歴を利用者の PC に保存します（Claude Code では読み取らせた画像も残ります）。NutLens からは削除しません（他の会話を巻き込むため）。場所や削除方法は結果画面に表示します。
 
 ・Web Detection（既定オフ）を有効にした場合は、選ばれたフレームが Google にも送られます。この機能は実際の API で動作確認をしていません。
 
@@ -445,11 +445,11 @@
     <value>はじめにお読みください</value>
   </data>
   <data name="SetupNotice" xml:space="preserve">
-    <value>NutLens は、撮影した画面と音声を、利用者ご自身の Claude Code を利用して調べることが出来ます。
+    <value>NutLens は、撮影した画面と音声を、利用者ご自身の Claude Code または Antigravity CLI（agy）を利用して調べることができます。
 
-・解析には、ご自身の Claude の利用枠を使います。
-・フレーム画像・音声の文字起こし・OCR の結果・入力したメモが Claude Code に渡ります。
-・Claude Code は会話履歴をこの PC に保存します。読み取らせた画像も残ります。
+・解析には、選択したサービスのご自身の利用枠を使います。
+・フレーム画像・音声の文字起こし・OCR の結果・入力したメモが、選択したエンジンに渡ります。
+・Claude Code や Antigravity CLI は会話履歴をこの PC に保存します（Claude Code では画像も残ります）。
 ・Web Detection（既定オフ）を有効にした場合は、選んだフレームが Google にも送られます。
 ・アプリ独自の送信はありません。
 ・撮影した画像・音声は一時データで、解析が終わると削除します。</value>
@@ -836,7 +836,7 @@
     <value>調べています…</value>
   </data>
   <data name="AvailabilityHint" xml:space="preserve">
-    <value>この候補を公式に配信しているサービスを Claude Code が調べます。押したときだけ走りますが、1 回で解析本体より多くの利用枠を使うことがあります。</value>
+    <value>この候補を公式に配信しているサービスを選択中の解析エンジンが調べます。押したときだけ走りますが、1 回で解析本体より多くの利用枠を使うことがあります。</value>
   </data>
   <data name="AvailabilityAsOfFormat" xml:space="preserve">
     <value>{0} 時点で確認</value>
@@ -915,5 +915,61 @@
   </data>
   <data name="UpdateManualHint" xml:space="preserve">
     <value>「起動時に確認する」を切っていても、このボタンからは確認できます。見送った版もここから入れ直せます。</value>
+  </data>
+
+  <!-- ADR-0043：Antigravity CLI（agy）切り替え対応 -->
+  <data name="AnalysisProviderClaude" xml:space="preserve">
+    <value>Claude Code（claude）</value>
+  </data>
+  <data name="AnalysisProviderAntigravity" xml:space="preserve">
+    <value>Antigravity CLI（agy / Gemini Neon 等）</value>
+  </data>
+  <data name="SettingsAnalysisProvider" xml:space="preserve">
+    <value>解析エンジン</value>
+  </data>
+  <data name="SettingsAntigravityPath" xml:space="preserve">
+    <value>agy のパス（空欄なら自動で探す）</value>
+  </data>
+  <data name="SettingsAntigravityModel" xml:space="preserve">
+    <value>使うモデル（agy models で確認できるモデル ID を自由に入力可能）</value>
+  </data>
+  <data name="SettingsAntigravityTimeout" xml:space="preserve">
+    <value>タイムアウト（秒）</value>
+  </data>
+  <data name="SettingsAntigravityAvailabilityTimeout" xml:space="preserve">
+    <value>タイムアウト（秒・配信先調査用）</value>
+  </data>
+  <data name="ErrorAntigravityNotFoundFormat" xml:space="preserve">
+    <value>Antigravity CLI（agy）が見つかりませんでした。Antigravity CLI をインストールするか、設定画面で場所を指定してください。
+
+探した場所:
+{0}</value>
+  </data>
+  <data name="ErrorAntigravityExecution" xml:space="preserve">
+    <value>Antigravity CLI（agy）を起動できませんでした。インストール状態や設定のパスを確認してください。</value>
+  </data>
+  <data name="SendNoticeFormat" xml:space="preserve">
+    <value>上の内容とフレーム画像が {0} に渡されます（利用者ご自身の利用枠を使います）。送信前に不要な情報が入っていないか確認してください。</value>
+  </data>
+  <data name="SendToProviderFormat" xml:space="preserve">
+    <value>{0} に送って解析する</value>
+  </data>
+  <data name="DataNoticeAntigravityTranscript" xml:space="preserve">
+    <value>Antigravity CLI 側の会話履歴はこの PC（Antigravity CLI の管理領域）に保存されます。NutLens からは削除しません。確認や削除はターミナルから「agy conversations」コマンドで行えます。</value>
+  </data>
+  <data name="SetupProviderHeader" xml:space="preserve">
+    <value>使う解析エンジン</value>
+  </data>
+  <data name="SetupCheckAntigravityInstalled" xml:space="preserve">
+    <value>Antigravity CLI（agy）</value>
+  </data>
+  <data name="SetupCheckAntigravityUsable" xml:space="preserve">
+    <value>Antigravity CLI にログイン済みか</value>
+  </data>
+  <data name="SetupAntigravityMissing" xml:space="preserve">
+    <value>見つかりません。Antigravity CLI の公式手順に従って導入してください。</value>
+  </data>
+  <data name="SetupOpenAntigravityDocs" xml:space="preserve">
+    <value>Antigravity CLI の導入手順を開く</value>
   </data>
 </root>

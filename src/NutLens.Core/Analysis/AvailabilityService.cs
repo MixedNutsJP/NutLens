@@ -72,13 +72,19 @@ public sealed class AvailabilityService : IAvailabilityService
             request.MaxTurns,
             request.LogFilePath,
 
-            // **必ず再開。** 本体の解析で作品を特定した経緯を引き継ぐ（ADR-0007）。
+            // **必ず再開。** 本体の解析で作品を特定した経緯を引き継ぐ（ADR-0007 / ADR-0043）。
             // 新しいセッションにすると、何を特定したのかを渡し直すことになる。
             Resume: true,
 
-            // 利用者が claude の場所を設定していればそれを使う（D-05）。
-            // ここを null で固定すると、本体の解析と別の claude を探しに行く。
+            // 利用者が実行ファイルの場所を設定していればそれを使う（D-05）。
+            // ここを null で固定すると、本体の解析と別の実行ファイルを探しに行く。
             ExecutablePath: request.ExecutablePath,
-            Tools: Tools);
+            Tools: Tools,
+            Provider: request.Provider,
+            SchemaFilePath: request.SchemaFilePath,
+            Model: request.Model,
+            Timeout: request.Timeout,
+            ConversationId: request.ConversationId,
+            SettingsFilePath: request.SettingsFilePath);
     }
 }

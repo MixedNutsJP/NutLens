@@ -22,7 +22,10 @@ public sealed record AnalysisRequest(
     AnalyzerFiles Analyzer,
     string Prompt,
     ClaudeSettings Claude,
-    bool Resume);
+    bool Resume,
+    AnalysisProvider Provider = AnalysisProvider.Claude,
+    AntigravitySettings? Antigravity = null,
+    string? ConversationId = null);
 
 /// <summary>1 回の解析を取り仕切る役（詳細設計 03 §7）。</summary>
 public interface IAnalysisService
@@ -109,10 +112,17 @@ public sealed class AnalysisService : IAnalysisService
         File.WriteAllText(request.Layout.PromptFile, request.Prompt, TextFileEncoding);
 
         long started = this.timeProvider.GetTimestamp();
-        progress?.Report(new AnalysisProgress("Claude Code を起動しています…", TimeSpan.Zero));
+        progress?.Report(new AnalysisProgress(
+            request.Provider == AnalysisProvider.Antigravity
+                ? "Antigravity CLI を起動しています…"
+                : "Claude Code を起動しています…",
+            TimeSpan.Zero));
 
         ClaudeSettings claude = request.Claude.Normalize();
+        AntigravitySettings antigravity = (request.Antigravity ?? new AntigravitySettings()).Normalize();
         string schemaJson = File.ReadAllText(request.Analyzer.SchemaPath);
+
+        bool isAntigravity = request.Provider == AnalysisProvider.Antigravity;
 
         ClaudeInvocation invocation = new(
             request.Layout.Root,
@@ -120,9 +130,16 @@ public sealed class AnalysisService : IAnalysisService
             schemaJson,
             request.Layout.Id,
             claude.MaxTurns,
-            request.Layout.ClaudeLogFile,
+            request.Layout.LogFileFor(request.Provider),
             request.Resume,
-            claude.ExecutablePath);
+            isAntigravity ? antigravity.ExecutablePath : claude.ExecutablePath,
+            Tools: null,
+            Provider: request.Provider,
+            SchemaFilePath: request.Analyzer.SchemaPath,
+            Model: isAntigravity ? antigravity.Model : null,
+            Timeout: isAntigravity ? antigravity.Timeout : null,
+            ConversationId: request.ConversationId,
+            SettingsFilePath: isAntigravity ? request.Layout.AntigravitySettingsFile : null);
 
         ClaudeRunOutput output = await this.engine
             .RunAsync(invocation, cancellationToken)

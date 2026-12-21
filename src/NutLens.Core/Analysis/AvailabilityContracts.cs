@@ -104,7 +104,13 @@ public sealed record AvailabilityRequest(
     string PromptTemplate,
     int MaxTurns,
     string LogFilePath,
-    string? ExecutablePath);
+    string? ExecutablePath,
+    Settings.AnalysisProvider Provider = Settings.AnalysisProvider.Claude,
+    string? SchemaFilePath = null,
+    string? Model = null,
+    TimeSpan? Timeout = null,
+    string? ConversationId = null,
+    string? SettingsFilePath = null);
 
 /// <summary>
 /// 配信先を調べる役（F-29 / ADR-0040）。
